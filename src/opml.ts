@@ -17,14 +17,22 @@ export const OPML_EXPORT_PATH = "YouTube for You subscriptions.opml";
 /** The one folder outline every channel sits under. */
 const FOLDER = "YouTube for You";
 
+/** Characters XML 1.0 forbids outright; one in a title would sink the whole file. */
+const NOT_XML = /[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
 /** Escape text for an XML attribute value. */
 export function escapeXml(text: string): string {
   return text
+    .replace(NOT_XML, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+    .replace(/'/g, "&apos;")
+    // Attribute normalisation would turn these into spaces otherwise.
+    .replace(/\t/g, "&#9;")
+    .replace(/\n/g, "&#10;")
+    .replace(/\r/g, "&#13;");
 }
 
 /**
@@ -39,13 +47,19 @@ export function subscribedChannels(state: SubscriptionsState): Channel[] {
     const prior = gone.get(entry.id);
     if (!prior || entry.at > prior) gone.set(entry.id, entry.at);
   }
+  // The newest `addedAt` any copy carries is the one a tombstone has to beat.
+  const latestAdded = new Map<string, string>();
+  for (const channel of state.channels) {
+    const prior = latestAdded.get(channel.id);
+    if (!prior || channel.addedAt > prior) latestAdded.set(channel.id, channel.addedAt);
+  }
   const seen = new Set<string>();
   const channels: Channel[] = [];
   for (const channel of state.channels) {
     if (seen.has(channel.id)) continue;
     seen.add(channel.id);
     const at = gone.get(channel.id);
-    if (at !== undefined && !(channel.addedAt > at)) continue;
+    if (at !== undefined && !((latestAdded.get(channel.id) ?? "") > at)) continue;
     channels.push(channel);
   }
   return channels.sort(
@@ -96,7 +110,16 @@ export async function exportSubscriptionsOpml(
   const text = buildSubscriptionsOpml(state, now);
   const existing = vault.getFileByPath(OPML_EXPORT_PATH);
   if (existing) await vault.modify(existing, text);
-  else await vault.create(OPML_EXPORT_PATH, text);
+  else {
+    try {
+      await vault.create(OPML_EXPORT_PATH, text);
+    } catch (err) {
+      // A second tap that landed while the first was still creating the file.
+      const made = vault.getFileByPath(OPML_EXPORT_PATH);
+      if (!made) throw err;
+      await vault.modify(made, text);
+    }
+  }
   return { count: subscribedChannels(state).length, path: OPML_EXPORT_PATH };
 }
 

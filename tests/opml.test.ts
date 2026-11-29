@@ -40,6 +40,19 @@ test("channel names are XML-escaped", () => {
   assert.ok(!line.includes("& "), "no bare ampersand");
 });
 
+test("characters XML forbids are dropped, so one odd title cannot break the file", () => {
+  const line = outlines(buildSubscriptionsOpml(state([channel("UCx", "Bad\u0008Name\nTwo")]), NOW))[0];
+  assert.ok(line.includes('text="BadName&#10;Two"'), line);
+});
+
+test("a re-added channel listed twice is judged by its newest addedAt", () => {
+  const s = state(
+    [channel("UCx", "Twice", "2026-01-01T00:00:00Z"), channel("UCx", "Twice", "2026-06-01T00:00:00Z")],
+    { removedChannels: [{ id: "UCx", at: "2026-02-01T00:00:00Z" }] },
+  );
+  assert.equal(outlines(buildSubscriptionsOpml(s, NOW)).length, 1);
+});
+
 test("channels are sorted by name, ignoring case", () => {
   const opml = buildSubscriptionsOpml(
     state([channel("UC3", "zebra"), channel("UC1", "Apple"), channel("UC2", "banana")]),
@@ -97,6 +110,25 @@ test("export writes the vault-root file, overwriting an earlier one", async () =
   assert.deepEqual([...files.keys()], [OPML_EXPORT_PATH]);
   assert.equal(outlines(files.get(OPML_EXPORT_PATH) ?? "").length, 2);
   assert.match(opmlExportNotice(second), /2 channels.*YouTube for You subscriptions\.opml/);
+});
+
+test("two quick taps on a first export do not fail on 'file already exists'", async () => {
+  const files = new Map<string, string>();
+  const vault = {
+    getFileByPath: (path: string) => (files.has(path) ? ({ path } as never) : null),
+    create: async (path: string, data: string) => {
+      await Promise.resolve();
+      if (files.has(path)) throw new Error("File already exists.");
+      files.set(path, data);
+      return { path } as never;
+    },
+    modify: async (file: { path: string }, data: string) => {
+      files.set(file.path, data);
+    },
+  };
+  const s = state([channel("UC1", "One")]);
+  await Promise.all([exportSubscriptionsOpml(vault, s, NOW), exportSubscriptionsOpml(vault, s, NOW)]);
+  assert.equal(outlines(files.get(OPML_EXPORT_PATH) ?? "").length, 1);
 });
 
 test("both Manage subscriptions and Settings offer the export, through the vault API only", () => {
