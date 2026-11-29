@@ -480,12 +480,12 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 
 ### 2026-11-29 (store description, Isaiah)
 
-- **Store short description, final (Isaiah):** "Videos from followed channels land in your Obsidian
-  feed. The player opens on mobile or desktop with auto timestamped notes and transcripts. No
-  sidebar ads, no recommendations, just YouTube for You." (198 characters; `manifest.json`
-  `description`, and entered by Isaiah on the community.obsidian.md dashboard.)
+- **Store short description, final (Isaiah, as entered on the community.obsidian.md dashboard):**
+  "Videos from followed channels land in your Obsidian feed. The player opens on mobile or desktop
+  with auto-timestamped notes and transcripts. No ads, no recommendations, just YouTube for You."
+  (190 characters; same text in `manifest.json` `description`.)
 - Store limits: short description 200 characters, long description 1,000. The listing's text is
   edited on the developer dashboard; a release does not update it.
 - It leads with the anti-algorithm pitch. "Obsidian feed" is on purpose, so nobody mistakes it for
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
-  is Isaiah's. "Auto timestamped" is accurate: *Timestamp every new line* is on by default.
+  is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.

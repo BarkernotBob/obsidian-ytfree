@@ -3,7 +3,7 @@
   "name": "YouTube for You",
   "version": "0.2.2",
   "minAppVersion": "1.8.7",
-  "description": "Videos from followed channels land in your Obsidian feed. The player opens on mobile or desktop with auto timestamped notes and transcripts. No sidebar ads, no recommendations, just YouTube for You.",
+  "description": "Videos from followed channels land in your Obsidian feed. The player opens on mobile or desktop with auto-timestamped notes and transcripts. No ads, no recommendations, just YouTube for You.",
   "author": "BarkernotBob",
   "authorUrl": "https://github.com/BarkernotBob",
   "isDesktopOnly": false
