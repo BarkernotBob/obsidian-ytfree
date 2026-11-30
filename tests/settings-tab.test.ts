@@ -75,6 +75,7 @@ export class ImportSubscriptionsModal extends Modal {}
 export class SearchBlocklistModal extends Modal {
   constructor(app, store, kind, done) { super(app); this.done = done; }
 }
+export async function exportOpmlWithNotice() {}
 `;
 
 interface FakeControl {

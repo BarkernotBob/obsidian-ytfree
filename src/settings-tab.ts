@@ -16,7 +16,7 @@ import { Modal, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
 import type { App, SettingDefinition, SettingDefinitionItem } from "obsidian";
 import { markDestructive } from "./destructive.ts";
 import { HANDOFF_BOOKMARKLET } from "./handoff.ts";
-import { ImportSubscriptionsModal, SearchBlocklistModal } from "./hub.ts";
+import { ImportSubscriptionsModal, SearchBlocklistModal, exportOpmlWithNotice } from "./hub.ts";
 import { describeTestOutcome, describeWebhook } from "./notify.ts";
 import type YtFreePlugin from "./main.ts";
 import type { YtFreeSettings } from "./settings.ts";
@@ -478,6 +478,17 @@ export class YtFreeSettingTab extends PluginSettingTab {
               .onClick(() =>
                 new ImportSubscriptionsModal(this.app, plugin.subscriptions, () => plugin.refreshHub()).open(),
               ),
+          ),
+      },
+      {
+        name: "Export subscriptions (OPML)",
+        desc: "Saves “YouTube for You subscriptions.opml” in your vault root, replacing an earlier export. Open it in an RSS app such as Reeder or NetNewsWire to get new-video alerts.",
+        aliases: ["opml", "rss", "export subscriptions"],
+        build: (setting) =>
+          setting.addButton((button) =>
+            button
+              .setButtonText("Export")
+              .onClick(() => void exportOpmlWithNotice(this.app, plugin.subscriptions.state)),
           ),
       },
       this.slider(
