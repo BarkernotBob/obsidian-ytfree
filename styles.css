@@ -4023,13 +4023,24 @@ body.ytfree-immersive-open .ytfree-preview-close {
 
 /* ------------------------------------------ the phone, held sideways — 039 ---
  *
- * Landscape is the same sheet with the two resources swapped: 844 points of
- * width and 390 of height, where portrait has the opposite. Stacked, it does
- * not fit at any picture size worth watching — picture, title, facts,
- * disclosure and four buttons come to more than the screen before the
- * transcript asks for anything — so the answer is not a smaller picture, it is
- * the other axis. The picture and the facts take the left half, the transcript
- * takes the right half at full height, and the buttons run along the foot.
+ * Landscape is the player on the left at the full height of the sheet, and
+ * everything else in a column on the right: the whole title, the facts, the
+ * four buttons, and the Description | Transcript tabs with whatever is open.
+ *
+ * It used to be the other way round: a picture capped at a quarter of the
+ * screen's height so a half-width reading column fitted under it. On the
+ * Cinema player that was a 166 x 94 point picture with the control bar (also
+ * 166 wide) squeezing seven 40-point buttons into 23 points apiece, so they
+ * overlapped, and the close button floated off the picture (Isaiah, 2026-12-02:
+ * "a really small video viewer and buttons, like impossible to see and use").
+ *
+ * Sizes, all from the sheet rather than from a guess at the phone:
+ * - The player's column is the picture's width. That is the smaller of 58% of
+ *   the sheet's width, which leaves the right-hand column about 260 points on
+ *   the narrowest phone, and 16:9 of the height left after the control bar,
+ *   the strip and their gaps. On an iPhone 14 sideways that is 435 x 245.
+ * - The column is exactly the picture, so the close button sits on its corner.
+ * - The control bar is at least as wide as its seven buttons (328 points).
  *
  * `max-height` rather than an orientation query, because the thing that decides
  * this is how much vertical room there is: a split-screen or a hardware
@@ -4037,67 +4048,60 @@ body.ytfree-immersive-open .ytfree-preview-close {
  */
 @media (max-height: 520px) {
   .is-phone .modal.ytfree-preview-modal {
-    --ytfree-sheet-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+    /*
+     * The height the picture may have: the screen, less the home bar, the
+     * sheet's top gutter, the control bar (48), the strip (56) and the
+     * wrapper's two 4-point gaps.
+     */
+    --ytfree-land-picture-h: calc(
+      100vh - var(--safe-area-inset-bottom, 0px) - var(--size-4-2) - 48px - 56px - 8px
+    );
   }
 
   /* No status bar sideways, so a little room above the picture instead. */
   .is-phone .ytfree-preview-modal .modal-content {
     padding-top: var(--size-4-2);
-  }
-
-  .is-phone .ytfree-preview-modal .modal-content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    /*
-     * Picture, title, facts, whatever is left, and the buttons under both
-     * columns. `minmax(0, 1fr)` on the fourth: nothing is placed in it in the
-     * left column any more — the reading is one box in the right-hand column
-     * now — so it is spare space and is allowed to be nothing at all.
-     */
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-    gap: 0 0.9em;
+    grid-template-columns:
+      min(58%, max(328px, calc(var(--ytfree-land-picture-h) * 16 / 9)))
+      minmax(0, 1fr);
+    /* Title, facts, buttons, then the reading region takes what is left. */
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: 0 16px;
   }
 
   .is-phone .ytfree-preview-modal .ytfree-preview-player {
-    grid-area: 1 / 1;
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: start;
+    margin: 0;
   }
 
+  .is-phone .ytfree-preview-wrapper {
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  /* The whole title (Cinema), at the top of the right-hand column. */
   .is-phone .ytfree-preview-title {
-    grid-area: 2 / 1;
-    /* One line and an ellipsis. A long title in a half-width column is four
-       lines, and on a 390pt screen each one of them comes out of the picture
-       above it — the title is also the first thing in the description, and the
-       sheet was opened from a card that had it in full.
-       `nowrap`, not `-webkit-line-clamp`: a clamped `-webkit-box` reports a
-       min-content height of zero to the grid, so the row it is in collapses to
-       nothing the moment anything else on the sheet asks for space. */
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    /* `overflow: hidden` sets a grid item's automatic minimum size to zero, and
-       a row whose only item can be zero tall *is* zero tall as soon as the sheet
-       is over-constrained — which is exactly the moment the description opens.
-       One line, said out loud. */
-    min-height: 1.3em;
+    grid-area: 1 / 2;
+    margin-top: 0;
   }
 
   .is-phone .ytfree-preview-facts {
-    grid-area: 3 / 1;
+    grid-area: 2 / 2;
   }
 
-  /*
-   * Both regions, in the right-hand column, at the full height of the sheet.
-   *
-   * This used to be the sheet's one honest shortage: the description was pinned
-   * under the facts in the *left* column and capped at 30vh, because a
-   * full-height transcript beside a readable description did not fit. It does
-   * now, because only one of them is ever drawn — the shut one is not on the
-   * sheet at all (see `.ytfree-sheet-reading`), so whichever you are reading
-   * gets the whole column and the cap has nothing left to protect.
-   */
+  .is-phone .ytfree-preview-actions {
+    grid-area: 3 / 2;
+    position: static;
+    margin-top: 8px;
+    padding-bottom: 0;
+  }
+
   .is-phone .ytfree-preview-read {
-    grid-area: 1 / 2 / 5 / 3;
+    grid-area: 4 / 2;
     min-height: 0;
+    margin-top: 8px;
   }
 
   .is-phone .ytfree-preview-read > *:first-child {
@@ -4105,21 +4109,20 @@ body.ytfree-immersive-open .ytfree-preview-close {
     border-top: none;
   }
 
-  .is-phone .ytfree-preview-actions {
-    grid-area: 5 / 1 / 6 / 3;
+  /*
+   * Reading: the tabs and the open region take the whole right-hand column,
+   * the way they take the sheet below the picture upright (#8). Tap the open
+   * tab again and the title, facts and buttons come back.
+   */
+  .is-phone .ytfree-sheet-reading .ytfree-preview-title,
+  .is-phone .ytfree-sheet-reading .ytfree-preview-facts,
+  .is-phone .ytfree-sheet-reading .ytfree-preview-actions {
+    display: none;
   }
 
-  /*
-   * Still capped, and much lower than portrait's 42vh — this is the number the
-   * whole left column is spent on. Half the width of a phone held sideways is
-   * 16:9 of 420 points, which is 60% of the screen's height on its own: at
-   * anything above about a quarter of the height the description's row is left
-   * with single figures, and opening the description opens an empty box. A
-   * small picture with the words next to it is what landscape is for; if you
-   * want the picture, fullscreen is one button away.
-   */
-  .is-phone .ytfree-preview-wrapper {
-    max-width: calc(24vh * 16 / 9);
+  .is-phone .ytfree-sheet-reading .ytfree-preview-read {
+    grid-area: 1 / 2 / 5 / 3;
+    margin-top: 0;
   }
 }
 
