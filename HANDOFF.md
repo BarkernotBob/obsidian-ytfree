@@ -25,7 +25,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    writes `YouTube for You subscriptions.opml` to the vault root (`src/opml.ts`). Needs Isaiah's
    on-device check (button look, opening the file in an RSS app on iOS).
 4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
-5. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+5. In-plugin feedback / bug reports: scope written (docs/V1-SCOPE-FEEDBACK.md), awaiting
+   Isaiah's OK before build. Nightly routine must skip `user-report` issues.
+6. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test

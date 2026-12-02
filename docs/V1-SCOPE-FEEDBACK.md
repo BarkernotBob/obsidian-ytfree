@@ -1,0 +1,105 @@
+# v1 scope — send feedback, bug reports and ideas from inside the plugin
+
+Gate required before build. Written 2026-12-02. **Status: awaiting Isaiah's OK.**
+
+**One sentence:** a "Send feedback" screen inside the plugin lets anyone write a
+bug report, idea or comment, shows them exactly what extra info will be attached,
+and opens a pre-filled GitHub issue with one tap.
+
+## Today
+
+There is no way in. The only trace of feedback is the *Debug log* setting
+("Turn on only to report a bug"), which never says *where* to report. The store
+listing links to the repo, but a user has to find it, find Issues, and guess
+what to write. No issue template exists for users: the two templates in
+`.github/ISSUE_TEMPLATE/` are Isaiah's own (Planned change, Rough idea) and
+feed the nightly build routine.
+
+## v1: what the user sees
+
+Three ways to open the same screen:
+
+1. **Command palette:** "Send feedback or report a bug".
+2. **Settings:** a "Help and feedback" row at the bottom of the settings root
+   (a sub-page on Obsidian 1.13+, a plain row on the older fallback).
+3. **Hub ⋯ menu:** "Send feedback". (The hub is where people are when
+   something goes wrong.)
+
+The screen (an Obsidian modal, phone and desktop):
+
+- **What kind?** Three big buttons: *Something's broken* · *I have an idea* ·
+  *Other feedback*.
+- **Tell us** — one text box. Placeholder changes with the kind
+  (for a bug: "What did you do, what did you expect, what happened?").
+- **Attach app info** — a toggle, on by default, with the exact text shown
+  underneath in grey so nothing is hidden:
+  - plugin version, Obsidian version, platform (iOS / Android / macOS /
+    Windows / Linux, phone or tablet)
+  - which player was in use last (our stream / YouTube player) and whether HD
+    was on
+  - the last playback error message, if one happened this session
+  - **never:** video IDs, channel names, note titles, vault name, subscriptions
+- **Open on GitHub** (primary button) — opens
+  `github.com/BarkernotBob/obsidian-ytfree/issues/new?template=…` in the
+  browser with the kind, text and app info already filled in. The user presses
+  *Submit* there.
+- **Copy instead** (secondary) — copies the same report to the clipboard, for
+  people without a GitHub account to paste anywhere.
+
+## v1: repo side
+
+- Three new issue forms, all labeled `user-report` plus `bug` /
+  `enhancement` / `question`: **Bug report**, **Idea**, **Feedback**. Their
+  field ids match what the plugin pre-fills (GitHub issue forms accept
+  `?template=bug.yml&what=…&info=…`). Template labels apply even for
+  strangers, which plain `?labels=` does not.
+- `.github/ISSUE_TEMPLATE/config.yml` keeps Isaiah's two templates but
+  describes them as "Owner only".
+- **The nightly build routine must ignore `user-report` issues and anything
+  not opened by BarkernotBob.** The repo is public: once there is a front
+  door, a stranger's issue that looks like a Planned change could otherwise be
+  built and merged unreviewed. I can't see that routine from here, so this is
+  a must-check before release, not something the plugin can enforce.
+
+## Why GitHub and not a backend
+
+| | A — prefilled GitHub issue (+ copy) | B — our own form/endpoint | C — email link |
+|---|---|---|---|
+| Cost / upkeep | none | a server, spam filtering, a privacy policy | none |
+| Store review | opening a URL is normal | network call to our server, gets scrutinised | fine |
+| Needs an account | GitHub (or use Copy) | no | an email app |
+| Where reports land | Issues, next to the code, triaged like everything else | somewhere new | Isaiah's inbox, with his address public |
+
+**A.** No sign-in inside the plugin, no network calls of our own, no new
+secrets. The cost: people without GitHub fall back to Copy, and some won't
+bother. That is acceptable for v1; B is the upgrade if reports turn out to be
+too few.
+
+## Out of scope for v1
+
+- Screenshots or screen recordings (GitHub's page accepts drag-and-drop
+  images once it opens; we just say so in the placeholder).
+- Attaching the debug log automatically (it can hold video IDs). The bug form
+  says "turn on Debug log in Settings > Advanced and paste it here" instead.
+- In-app replies, upvotes, a public roadmap.
+- Crash auto-reporting.
+
+## Limits to know
+
+- URLs over ~8,000 characters get cut by browsers/GitHub. The plugin trims the
+  text box at 6,000 characters and tells the user if it did.
+- On iOS, `window.open` hands off to Safari; the user lands back in Obsidian
+  with the swipe-back gesture. Same as any link today.
+
+## Done when (doubles as the manual test)
+
+1. Phone: command palette → "Send feedback or report a bug" opens the screen.
+2. Pick *Something's broken*, type "test", leave App info on → **Open on
+   GitHub** opens Safari on a new Bug report with the text and app info filled
+   in and the `bug` + `user-report` labels shown. (Don't submit.)
+3. Toggle App info off → the info block is gone from the GitHub page.
+4. **Copy instead** → paste into a note: same text.
+5. Settings → Help and feedback opens the same screen; hub ⋯ → Send feedback too.
+6. Desktop: steps 1–2 open the default browser.
+7. The grey "what's attached" preview never shows a video title, channel or note
+   name.
