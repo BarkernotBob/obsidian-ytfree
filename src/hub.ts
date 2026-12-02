@@ -77,6 +77,7 @@ import {
   unclaimed,
 } from "./notify";
 import type { NotificationSettings, Post, SendOutcome } from "./notify";
+import { FoldTracker } from "./fold";
 import { avatarHue, avatarInitial, hubSlots, searchSlots, shownCount, watchedFraction } from "./cards";
 import type { CardActionKey, CardFacts, CardSlot } from "./cards";
 import {
@@ -1532,6 +1533,10 @@ export class HubView extends ItemView {
   private menuButtonEl: HTMLElement | null = null;
   private menuLabelEl: HTMLElement | null = null;
   private menuOpen = false;
+  /** Phone hub: whether the top block is folded away (see `fold.ts`). */
+  private foldTracker: FoldTracker | null = null;
+  /** Phone hub: keeps the list's top padding equal to the floating block. */
+  private foldObserver: ResizeObserver | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -1631,11 +1636,14 @@ export class HubView extends ItemView {
     this.unsubscribe = null;
     if (this.refreshTimer !== null) window.clearInterval(this.refreshTimer);
     this.refreshTimer = null;
+    this.foldObserver?.disconnect();
+    this.foldObserver = null;
   }
 
   private build(): void {
     const root = this.contentEl;
     root.empty();
+    root.removeClass("ytfree-hub-compact");
     root.addClass("ytfree-hub");
     // NOT `is-phone`: that is Obsidian's own body class, and its rule block
     // redeclares `--view-top-spacing: 0`. Putting it on the view-content made
@@ -1660,6 +1668,9 @@ export class HubView extends ItemView {
     this.menuButtonEl = null;
     this.menuLabelEl = null;
     this.menuOpen = false;
+    this.foldTracker = null;
+    this.foldObserver?.disconnect();
+    this.foldObserver = null;
     this.cards.clear();
 
     if (this.mode === "browse") this.buildBrowse(root);
@@ -1694,7 +1705,7 @@ export class HubView extends ItemView {
       filterBtn.addEventListener("click", () => {
         const open = !root.hasClass("ytfree-hub-filtering");
         root.toggleClass("ytfree-hub-filtering", open);
-        root.removeClass("ytfree-hub-compact");
+        this.unfold();
         if (open) root.querySelector<HTMLInputElement>(".ytfree-hub-search input")?.focus();
       });
     }
@@ -1731,13 +1742,24 @@ export class HubView extends ItemView {
       void run.then(() => this.renderAll());
     });
 
+    if (this.phone) {
+      // Phone: the filter box, the pills and the count float over the top of
+      // the list and slide away as you scroll down — see `fold.ts` for why they
+      // float rather than sit above it.
+      const body = root.createDiv({ cls: "ytfree-hub-body" });
+      const fold = body.createDiv({ cls: "ytfree-hub-fold" });
+      this.buildItemFilter(fold);
+      this.buildFilters(fold.createDiv({ cls: "ytfree-hub-pills" }));
+      this.statusEl = fold.createDiv({ cls: "ytfree-hub-status" });
+      this.buildPhoneBody(body, fold);
+      return;
+    }
+
     this.buildItemFilter(root);
-    if (this.phone) this.buildFilters(root.createDiv({ cls: "ytfree-hub-pills" }));
     this.statusEl = root.createDiv({ cls: "ytfree-hub-status" });
 
     const body = root.createDiv({ cls: "ytfree-hub-body" });
-    if (this.phone) this.buildPhoneBody(body);
-    else {
+    {
       this.channelsEl = body.createDiv({ cls: "ytfree-hub-channels" });
       this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
     }
@@ -2430,23 +2452,48 @@ export class HubView extends ItemView {
    * or closing it cannot resize the list or move a single card. Its height is
    * fixed whichever section you are reading, so it cannot resize itself either.
    */
-  private buildPhoneBody(body: HTMLElement): void {
+  private buildPhoneBody(body: HTMLElement, fold: HTMLElement): void {
     this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
 
-    // Scrolling down the list folds the search box, the pills and the count
-    // away, leaving the one header row; scrolling back up brings them back.
+    // Scrolling down the list folds the filter box, the pills and the count
+    // away, leaving the one header row; a deliberate scroll back up brings them
+    // back. The rules, and why they are what they are, are in `fold.ts`.
     const root = this.contentEl;
     const list = this.listEl;
-    let lastTop = 0;
+    const tracker = new FoldTracker();
+    this.foldTracker = tracker;
+    let foldHeight = 0;
+
+    // The list's top padding is the block's height, so the first card starts
+    // under it rather than behind it. Measured, because the block is one row
+    // or three depending on the filter box and how the pills wrap.
+    const measure = (): void => {
+      const h = Math.ceil(fold.getBoundingClientRect().height);
+      if (h === foldHeight) return;
+      foldHeight = h;
+      list.style.setProperty("--ytfree-fold-height", `${h}px`);
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      this.foldObserver = new ResizeObserver(measure);
+      this.foldObserver.observe(fold);
+    }
+
     list.addEventListener(
       "scroll",
       () => {
-        const top = list.scrollTop;
-        if (top < 24) root.removeClass("ytfree-hub-compact");
-        else if (top > lastTop + 8) root.addClass("ytfree-hub-compact");
-        else if (top < lastTop - 8) root.removeClass("ytfree-hub-compact");
-        else return;
-        lastTop = top;
+        // Typing in the filter box keeps it in view.
+        if (fold.contains(activeDocument.activeElement)) {
+          tracker.reset(list.scrollTop);
+        } else {
+          tracker.update({
+            top: list.scrollTop,
+            scrollHeight: list.scrollHeight,
+            clientHeight: list.clientHeight,
+            foldHeight,
+          });
+        }
+        root.toggleClass("ytfree-hub-compact", tracker.folded);
       },
       { passive: true },
     );
@@ -2468,6 +2515,12 @@ export class HubView extends ItemView {
     // Reopening starts at the top rather than wherever the channel list was
     // left, which is what makes the filter chips reachable every time.
     if (open) this.menuEl.scrollTop = 0;
+  }
+
+  /** Bring the phone hub's top block back now, wherever the list is. */
+  private unfold(): void {
+    this.contentEl.removeClass("ytfree-hub-compact");
+    this.foldTracker?.reset(this.listEl?.scrollTop ?? 0);
   }
 
   /** What the collapsed menu says: the channel. The filter is its own pill row. */
