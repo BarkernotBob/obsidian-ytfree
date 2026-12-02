@@ -21,8 +21,11 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    localStorage behaviors.
 2. Settings as native sub-pages + README rewrite (docs/V1-SCOPE-SETTINGS-PAGES.md) merged
    (#140, Isaiah device-tested). Store description: its own thread.
-3. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
-4. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+3. #141 OPML export (nightly build): rss button on Manage subscriptions + Settings > Subscriptions
+   writes `YouTube for You subscriptions.opml` to the vault root (`src/opml.ts`). Needs Isaiah's
+   on-device check (button look, opening the file in an RSS app on iOS).
+4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+5. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test
