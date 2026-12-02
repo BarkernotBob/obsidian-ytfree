@@ -32,6 +32,7 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    (2026-11-27): `ownTransport` is now the default; a note opts out with `ytfree_controls: built-in`.
    Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP. Spikes awaiting a pick:
    `ytfree_layout: top` (tools on the picture) and the one-column desktop hub.
+   Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`. Needs Isaiah's phone check.
 5. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
