@@ -4025,7 +4025,7 @@ interface PreviewSpec {
 /** How often the transcript re-checks which line is being spoken. */
 const TRANSCRIPT_TICK_MS = 400;
 
-class PreviewModal extends Modal {
+export class PreviewModal extends Modal {
   /** The live player, once it has one. */
   private player: PreviewHandle | null = null;
   /** Set by `onClose`, so a mount that lands after the sheet is gone is dropped. */

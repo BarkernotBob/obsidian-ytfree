@@ -24,6 +24,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 3. #141 OPML export (nightly build): rss button on Manage subscriptions + Settings > Subscriptions
    writes `YouTube for You subscriptions.opml` to the vault root (`src/opml.ts`). Needs Isaiah's
    on-device check (button look, opening the file in an RSS app on iOS).
+4a. Preview sideways on a phone (docs/V1-SCOPE-PREVIEW-LANDSCAPE.md, branch
+   `claude/project-thread-0xodmp` into cb7hxd): player left at full height, the rest on the right.
+   Needs Isaiah's phone test. Harness: `node scripts/preview-landscape-harness.mjs`.
 4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
    `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
    (2026-11-27): `ownTransport` is now the default; a note opts out with `ytfree_controls: built-in`.
