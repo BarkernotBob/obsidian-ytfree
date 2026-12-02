@@ -4,7 +4,7 @@ import { isBotCheck } from "./bot-check.ts";
 import { isAgeRestricted } from "./age-restricted.ts";
 import { formatTimestamp } from "./format.ts";
 import { playedSpanMs } from "./history.ts";
-import { HD_ICON, SHARE_ICON } from "./icon.ts";
+import { BACK10_ICON, FORWARD10_ICON, HD_ICON, PAUSE_SOLID_ICON, PLAY_SOLID_ICON, SHARE_ICON } from "./icon.ts";
 import { anchorVisible, panelPlacement } from "./panel.ts";
 import type { SectionName } from "./sections.ts";
 import { compressibleWindows, moveFor, secondsSaved, secondsSkipped } from "./silence.ts";
@@ -144,6 +144,24 @@ export interface PlayerOptions {
    * volume, which is what a first sight of a video should do.
    */
   session?: SessionOptions;
+  /**
+   * Our controls instead of the platform's: no `controls` attribute, and
+   * `buildOwnTransport` draws Back, Play, Forward and the seek row on the
+   * picture. The default since 2026-11-27; a note opts out with
+   * `ytfree_controls: built-in`.
+   */
+  ownTransport?: boolean;
+  /**
+   * SPIKE (2026-11-27): YouTube's layout. The tools move from the bar under the
+   * video onto the top of the picture with the transport, and Fullscreen joins
+   * the seek row. With `ownTransport` only.
+   */
+  topRow?: boolean;
+  /**
+   * SPIKE (2026-12-02): where the way back from YouTube's player sits in the
+   * top-row layout — a chip on the picture, or the strip's Hub slot.
+   */
+  ytBack?: "chip" | "strip";
 }
 
 /**
@@ -447,6 +465,15 @@ export class YtFreePlayer {
   private resumeGuardUntil = 0;
   /** When the reader last asked for a pause — see `keepPlayingThroughSystemPauses`. */
   private readerPauseAt = 0;
+  /** Takes our controls' document listener and timer away on `destroy`. */
+  private transportCleanup: (() => void) | null = null;
+  /** Shows the "Back to 12:04" pill after a jump; set by `buildOwnTransport`. */
+  private offerJumpBack: ((from: number, to: number) => void) | null = null;
+  private transportLayer: HTMLElement | null = null;
+  private showTransport: (() => void) | null = null;
+  private seekRowEl: HTMLElement | null = null;
+  /** The strip's Transcript button, lit while the note follows along. */
+  private followBtn: HTMLButtonElement | null = null;
   /** When the last `pause` event fired, and whether it has already been answered. */
   private lastPauseAt = 0;
   private lastPauseAnswered = true;
@@ -590,9 +617,12 @@ export class YtFreePlayer {
     this.stage = stage;
     this.video = stage.createEl("video", {
       cls: "ytfree-video",
-      attr: { controls: "", playsinline: "", preload: "metadata" },
+      attr: options.ownTransport
+        ? { playsinline: "", preload: "metadata" }
+        : { controls: "", playsinline: "", preload: "metadata" },
     });
     this.buildProgressBar(stage);
+    if (options.ownTransport) this.buildOwnTransport(stage);
     if (options.dragSeek) this.bindDragSeek(stage);
 
     // Before anything can set a rate above 1: without this a 3× pause is a
@@ -616,6 +646,7 @@ export class YtFreePlayer {
     }
 
     this.buildControls();
+    if (options.ownTransport && options.topRow) this.moveToolsToTopRow();
     this.trackSmartSpeed();
 
     // Native error path (direct mp4, and some HLS failures).
@@ -870,7 +901,10 @@ export class YtFreePlayer {
     this.drag = null;
     if (this.dragReadout) this.dragReadout.removeClass("is-visible");
     if (!drag) return;
-    if (commit && drag.live) this.video.currentTime = drag.to;
+    if (commit && drag.live) {
+      this.video.currentTime = drag.to;
+      this.offerJumpBack?.(drag.from, drag.to);
+    }
     this.paintProgress();
   }
 
@@ -1176,7 +1210,7 @@ export class YtFreePlayer {
     // is looked for. On a phone the side row has no room for a ninth 40pt
     // target, so CSS lifts it to the left end of the transport row — the same
     // top-left corner, a row higher. It stays visible over YouTube's player.
-    if (this.options.onOpenHub) {
+    if (this.options.onOpenHub && !this.options.ownTransport) {
       const hub = button("left", "Hub", "layout-grid", "Back to the hub", () => this.options.onOpenHub?.());
       hub.addClass("ytfree-btn-hub");
     }
@@ -1203,6 +1237,11 @@ export class YtFreePlayer {
     } else {
       speed.value = "1";
     }
+    // "1.25×" is a character longer than "1×" or "2×": it closes up in CSS
+    // instead of asking for a wider cell, so nothing beside it moves.
+    const paintSpeedLength = (): void => speed.toggleClass("is-long", speed.value.length >= 4);
+    paintSpeedLength();
+    speed.addEventListener("change", paintSpeedLength);
     speed.addEventListener("change", () => {
       this.playbackRate = Number(speed.value);
       this.video.playbackRate = this.playbackRate;
@@ -1219,11 +1258,12 @@ export class YtFreePlayer {
 
     button("left", "PiP", "picture-in-picture", "Picture-in-Picture", () => {
       void this.withMedia(() => this.togglePip());
-    });
+    }).addClass("ytfree-btn-pip");
 
     this.fullscreenBtn = button("left", "Fullscreen", "maximize", "Fullscreen", () => {
       this.fullscreenPressed();
     });
+    this.fullscreenBtn.addClass("ytfree-btn-fullscreen");
     // Dimmed until there is media to show (GitHub #9). These are the events
     // that move `readyState` across the line `fullscreenPress` draws.
     for (const event of ["loadstart", "loadedmetadata", "emptied", "error"]) {
@@ -1299,7 +1339,490 @@ export class YtFreePlayer {
       this.paintSmart();
     }
 
-    this.buildSectionLinks();
+    if (this.options.ownTransport) this.buildStrip();
+    else this.buildSectionLinks();
+  }
+
+  /**
+   * Our controls on the picture, in place of the platform's (Isaiah,
+   * 2026-11-27, after the built-in vs ours spike): a dimming scrim with solid
+   * white Back, Play and Forward at its centre and the seek row along its foot.
+   * Hidden until the picture is tapped; a tap anywhere that is not a control
+   * puts them away again, and while playing they fade on their own after 3s.
+   *
+   * Dragging the seek bar shows the frame you would land on, and letting go
+   * somewhere new offers a way back to where you were — see `offerJumpBack`.
+   */
+  private buildOwnTransport(stage: HTMLElement): void {
+    this.container.addClass("ytfree-own-transport");
+    const layer = stage.createDiv({ cls: "ytfree-transport" });
+    let fade: number | null = null;
+    const clearFade = (): void => {
+      if (fade !== null) window.clearTimeout(fade);
+      fade = null;
+    };
+    const setShown = (on: boolean): void => {
+      layer.toggleClass("is-shown", on);
+      this.container.toggleClass("is-transport-shown", on);
+    };
+    const show = (): void => {
+      setShown(true);
+      clearFade();
+      if (!this.isPlaying) return;
+      fade = window.setTimeout(() => {
+        fade = null;
+        if (this.isPlaying && !scrub) setShown(false);
+      }, 3000);
+    };
+    const hide = (): void => {
+      clearFade();
+      setShown(false);
+    };
+
+    const make = (parent: HTMLElement, cls: string, icon: string, title: string, run: () => void) => {
+      const el = parent.createEl("button", {
+        cls: `ytfree-transport-btn ${cls}`,
+        attr: { title, "aria-label": title },
+      });
+      el.type = "button";
+      setIcon(el, icon);
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        run();
+        show();
+      });
+      return el;
+    };
+    const row = layer.createDiv({ cls: "ytfree-transport-row" });
+    make(row, "ytfree-transport-back", BACK10_ICON, "Back 10 seconds", () => this.seekBy(-10));
+    const play = make(row, "ytfree-transport-play", PLAY_SOLID_ICON, "Play or pause", () => {
+      if (this.pendingPlay) {
+        this.setPendingPlay(false);
+        return;
+      }
+      if (!this.video.paused) {
+        this.readerPauseAt = Date.now();
+        this.video.pause();
+        return;
+      }
+      void this.withMedia(() => this.play());
+    });
+    make(row, "ytfree-transport-forward", FORWARD10_ICON, "Forward 10 seconds", () => this.seekBy(10));
+
+    for (const event of ["play", "pause", "ended"]) {
+      this.video.addEventListener(event, () => {
+        if (scrub) return; // the scrub's own pause, not the reader's
+        setIcon(play, this.isPlaying ? PAUSE_SOLID_ICON : PLAY_SOLID_ICON);
+        // Playing on: start the fade if they are up. Paused: leave them as
+        // they are — a pause is not a request to see them.
+        if (layer.hasClass("is-shown")) show();
+      });
+    }
+
+    // Taps on the picture, YouTube's way (2026-11-27 spike): one tap shows or
+    // hides the controls; a double tap on the left or right third skips 10s
+    // back or forward, and each further tap there adds 10s more; pressing and
+    // holding plays at 2x until you let go. A single tap waits a beat so a
+    // double tap can claim it.
+    const onControl = (target: EventTarget | null): boolean => {
+      const node = target as Node | null;
+      return Boolean(
+        node?.instanceOf(HTMLElement) &&
+          node.closest(".ytfree-transport-btn, .ytfree-seekrow, .ytfree-jumpback, .ytfree-transport-top"),
+      );
+    };
+    const ripple = stage.createDiv({ cls: "ytfree-tapseek" });
+    const holdBadge = stage.createDiv({ cls: "ytfree-hold2x", text: "2× ▸▸" });
+    let single: number | null = null;
+    let lastTap = { at: 0, side: 0 };
+    let streak = { side: 0, total: 0, until: 0 };
+    let rippleTimer: number | null = null;
+    let holdTimer: number | null = null;
+    let holding: { rate: number } | null = null;
+    let swallowClick = false;
+    // The click a hold or a swipe may end with is not a tap. Not every
+    // platform sends one, so the flag also expires rather than eating the
+    // next real tap.
+    const swallowNextClick = (): void => {
+      swallowClick = true;
+      window.setTimeout(() => {
+        swallowClick = false;
+      }, 400);
+    };
+    const sideOf = (x: number): number => {
+      const box = stage.getBoundingClientRect();
+      const third = box.width / 3;
+      if (x < box.left + third) return -1;
+      if (x > box.right - third) return 1;
+      return 0;
+    };
+    const showRipple = (side: number, total: number): void => {
+      ripple.setText(`${side < 0 ? "−" : "+"}${total}s`);
+      ripple.toggleClass("is-left", side < 0);
+      ripple.toggleClass("is-right", side > 0);
+      ripple.addClass("is-shown");
+      if (rippleTimer !== null) window.clearTimeout(rippleTimer);
+      rippleTimer = window.setTimeout(() => ripple.removeClass("is-shown"), 700);
+    };
+    stage.addEventListener("click", (e) => {
+      if (swallowClick) {
+        swallowClick = false;
+        return;
+      }
+      if (onControl(e.target)) return;
+      const now = Date.now();
+      const side = sideOf(e.clientX);
+      const ready = this.video.readyState > 0;
+      // Already in a run of skips on this side: every tap is another 10s.
+      const inStreak = ready && side !== 0 && side === streak.side && now < streak.until;
+      const isDouble = ready && side !== 0 && side === lastTap.side && now - lastTap.at < 300;
+      lastTap = { at: now, side };
+      if (inStreak || isDouble) {
+        if (single !== null) window.clearTimeout(single);
+        single = null;
+        const before = this.video.currentTime;
+        this.seekBy(10 * side);
+        streak = {
+          side,
+          total: inStreak ? streak.total + 10 : 10,
+          until: now + 700,
+        };
+        showRipple(side, streak.total);
+        if (!inStreak) this.offerJumpBack?.(before, before + 10 * side);
+        return;
+      }
+      if (single !== null) window.clearTimeout(single);
+      single = window.setTimeout(() => {
+        single = null;
+        if (layer.hasClass("is-shown")) hide();
+        else show();
+      }, 250);
+    });
+    const endHold = (): void => {
+      if (holdTimer !== null) window.clearTimeout(holdTimer);
+      holdTimer = null;
+      if (!holding) return;
+      this.video.playbackRate = holding.rate;
+      holding = null;
+      holdBadge.removeClass("is-shown");
+      swallowNextClick();
+    };
+    let holdStart = { x: 0, y: 0 };
+    stage.addEventListener("pointerdown", (e) => {
+      if (onControl(e.target) || !this.isPlaying) return;
+      holdStart = { x: e.clientX, y: e.clientY };
+      if (holdTimer !== null) window.clearTimeout(holdTimer);
+      holdTimer = window.setTimeout(() => {
+        holdTimer = null;
+        if (!this.isPlaying) return;
+        holding = { rate: this.video.playbackRate };
+        this.video.playbackRate = 2;
+        holdBadge.addClass("is-shown");
+      }, 500);
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (holdTimer === null) return;
+      if (Math.abs(e.clientX - holdStart.x) > 10 || Math.abs(e.clientY - holdStart.y) > 10) {
+        window.clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    });
+    for (const event of ["pointerup", "pointercancel", "pointerleave"]) {
+      stage.addEventListener(event, endHold);
+    }
+    // Swipes that start on the picture (Isaiah, 2026-11-27): up for full
+    // screen; down leaves full screen, or goes to Picture-in-Picture when it
+    // is not full screen. Only from the picture: the note below scrolls as ever.
+    let swipe: { id: number; x: number; y: number } | null = null;
+    stage.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1 || onControl(e.target)) {
+          swipe = null;
+          return;
+        }
+        const t = e.touches[0];
+        swipe = { id: t.identifier, x: t.clientX, y: t.clientY };
+      },
+      { passive: true },
+    );
+    stage.addEventListener("touchend", (e) => {
+      const start = swipe;
+      swipe = null;
+      if (!start) return;
+      const t = Array.from(e.changedTouches).find((c) => c.identifier === start.id);
+      if (!t) return;
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+      swallowNextClick();
+      if (holdTimer !== null) window.clearTimeout(holdTimer);
+      holdTimer = null;
+      const full = this.immersive || Boolean(activeDocument.fullscreenElement);
+      if (dy < 0) {
+        if (!full) this.fullscreenPressed();
+      } else if (full) {
+        void this.exitFullscreen();
+      } else {
+        // Down and out of the way, still playing: Picture-in-Picture, like
+        // YouTube's mini-player (Isaiah, 2026-11-27).
+        void this.withMedia(() => this.togglePip());
+      }
+    });
+
+    // iOS: no long-press callout or text selection over the picture.
+    stage.addEventListener("contextmenu", (e) => {
+      if (holding || holdTimer !== null) e.preventDefault();
+    });
+    // And a tap anywhere else on the page, like the platform's own.
+    const outside = (e: Event): void => {
+      if (!layer.hasClass("is-shown")) return;
+      const target = e.target as Node | null;
+      if (target && stage.contains(target)) return;
+      hide();
+    };
+    activeDocument.addEventListener("pointerdown", outside, true);
+
+    // The way back after a jump: a pill over the foot of the picture, there
+    // whether or not the controls are, until it is used, closed, or 8s pass.
+    const back = stage.createDiv({ cls: "ytfree-jumpback" });
+    const backGo = back.createEl("button", { cls: "ytfree-jumpback-go", attr: { type: "button" } });
+    setIcon(backGo.createSpan({ cls: "ytfree-jumpback-icon" }), "undo-2");
+    const backLabel = backGo.createSpan({ cls: "ytfree-jumpback-label" });
+    const backClose = back.createEl("button", {
+      cls: "ytfree-jumpback-close",
+      attr: { type: "button", "aria-label": "Dismiss", title: "Dismiss" },
+    });
+    setIcon(backClose, "x");
+    let backTimer: number | null = null;
+    let backTo = 0;
+    const dismissBack = (): void => {
+      if (backTimer !== null) window.clearTimeout(backTimer);
+      backTimer = null;
+      back.removeClass("is-shown");
+    };
+    this.offerJumpBack = (from: number, to: number): void => {
+      if (Math.abs(to - from) < 5) return;
+      backTo = from;
+      backLabel.setText(`Back to ${formatTimestamp(Math.floor(from))}`);
+      backGo.setAttribute("aria-label", `Go back to ${formatTimestamp(Math.floor(from))}`);
+      back.addClass("is-shown");
+      if (backTimer !== null) window.clearTimeout(backTimer);
+      backTimer = window.setTimeout(dismissBack, 8000);
+    };
+    backGo.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.video.currentTime = backTo;
+      dismissBack();
+    });
+    backClose.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissBack();
+    });
+
+    this.transportCleanup = () => {
+      clearFade();
+      dismissBack();
+      activeDocument.removeEventListener("pointerdown", outside, true);
+    };
+
+    this.transportLayer = layer;
+    this.showTransport = show;
+    const seek = layer.createDiv({ cls: "ytfree-seekrow" });
+    this.seekRowEl = seek;
+    const now = seek.createSpan({ cls: "ytfree-seekrow-time", text: "0:00" });
+    const range = seek.createEl("input", {
+      cls: "ytfree-seekrow-range",
+      attr: { type: "range", min: "0", max: "1000", step: "1", value: "0", "aria-label": "Seek" },
+    });
+    const total = seek.createSpan({ cls: "ytfree-seekrow-time", text: "0:00" });
+    // A drag in progress: where it started, and whether it was playing.
+    let scrub: { from: number; wasPlaying: boolean } | null = null;
+    const fill = (value: number): void => {
+      range.style.setProperty("--ytfree-seek-fill", `${value / 10}%`);
+    };
+    const paintSeek = (): void => {
+      const d = this.video.duration;
+      const known = Number.isFinite(d) && d > 0;
+      total.setText(known ? formatTimestamp(Math.floor(d)) : "0:00");
+      if (scrub) return;
+      now.setText(formatTimestamp(Math.floor(this.video.currentTime)));
+      const value = known ? Math.round((this.video.currentTime / d) * 1000) : 0;
+      range.value = String(value);
+      fill(value);
+    };
+    for (const event of ["timeupdate", "durationchange", "loadedmetadata", "seeked", "emptied"]) {
+      this.video.addEventListener(event, paintSeek);
+    }
+    const target = (): number | null => {
+      const d = this.video.duration;
+      return Number.isFinite(d) && d > 0 ? (Number(range.value) / 1000) * d : null;
+    };
+    range.addEventListener("input", () => {
+      clearFade();
+      const to = target();
+      if (to === null) return;
+      if (!scrub) {
+        scrub = { from: this.video.currentTime, wasPlaying: this.isPlaying };
+        // Held still while the finger is down, so the picture is the frame
+        // under it rather than the video running on from there.
+        if (scrub.wasPlaying) this.video.pause();
+      }
+      fill(Number(range.value));
+      now.setText(formatTimestamp(Math.floor(to)));
+      const v = this.video as HTMLVideoElement & { fastSeek?: (t: number) => void };
+      if (typeof v.fastSeek === "function") v.fastSeek(to);
+      else this.video.currentTime = to;
+    });
+    range.addEventListener("change", () => {
+      const started = scrub;
+      scrub = null;
+      const to = target();
+      if (to !== null) this.video.currentTime = to;
+      if (started) {
+        if (to !== null) this.offerJumpBack?.(started.from, to);
+        if (started.wasPlaying) void this.video.play().catch(() => undefined);
+      }
+      paintSeek();
+      show();
+    });
+  }
+
+  /**
+   * SPIKE: YouTube's layout (see `PlayerOptions.topRow`). Collapse goes to the
+   * picture's top-left, the speed and the other tools to its top-right, and
+   * Fullscreen to the end of the seek row — all of them shown and hidden with
+   * the transport. The bar itself stays in the page at no height, because the
+   * pop-out is positioned against it.
+   */
+  private moveToolsToTopRow(): void {
+    const layer = this.transportLayer;
+    const seek = this.seekRowEl;
+    const bar = this.container.querySelector<HTMLElement>(".ytfree-controls");
+    if (!layer || !seek || !bar) return;
+    this.container.addClass("ytfree-layout-top");
+    const top = layer.createDiv({ cls: "ytfree-transport-top" });
+    const left = top.createDiv({ cls: "ytfree-transport-top-side" });
+    const right = top.createDiv({ cls: "ytfree-transport-top-side" });
+    const pick = (cls: string): HTMLElement | null => bar.querySelector<HTMLElement>(`:scope > .${cls}`);
+    const collapse = pick("ytfree-btn-collapse");
+    if (collapse) left.appendChild(collapse);
+    for (const cls of ["ytfree-speed", "ytfree-btn-pip", "ytfree-btn-share", "ytfree-btn-panel"]) {
+      const el = pick(cls);
+      if (el) right.appendChild(el);
+      // HD goes in second, as a stand-in: the real toggle stays on the bar
+      // under the picture, which is the one place still showing once
+      // YouTube's player has the picture — and the only way back from it.
+      if (cls === "ytfree-speed" && this.ytToggle && !this.ytToggle.hasClass("is-fallback-only")) {
+        const real = this.ytToggle;
+        const proxy = right.createEl("button", {
+          cls: "ytfree-btn ytfree-btn-youtube-proxy",
+          attr: { type: "button", title: real.title, "aria-label": real.title },
+        });
+        setIcon(proxy, HD_ICON);
+        proxy.addEventListener("click", () => real.click());
+      }
+    }
+    const full = pick("ytfree-btn-fullscreen");
+    if (full) seek.appendChild(full);
+    // SPIKE: the chip way back, on the picture over YouTube's player.
+    const real = this.ytToggle;
+    if (real && this.options.ytBack !== "strip") {
+      const chip = this.stage.createDiv({ cls: "ytfree-yt-back" });
+      const btn = chip.createEl("button", {
+        cls: "ytfree-yt-back-btn",
+        attr: { type: "button", "aria-label": "Back to our player", title: "Back to our player" },
+      });
+      setIcon(btn.createSpan(), "undo-2");
+      btn.createSpan({ text: "Our player" });
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        real.click();
+      });
+    }
+    // Pressing any of them is using the controls, so they stay up.
+    for (const host of [top, seek]) {
+      host.addEventListener("click", () => this.showTransport?.());
+    }
+  }
+
+  /**
+   * The Transcript button is lit while the note follows the transcript. The
+   * host says when a follow starts and ends; the player only draws it.
+   */
+  setFollowing(on: boolean): void {
+    this.followBtn?.toggleClass("is-on", on);
+  }
+
+  private paintStripButton(el: HTMLElement, label: string, icon: string): void {
+    el.empty();
+    setIcon(el.createSpan({ cls: "ytfree-strip-icon" }), icon);
+    el.createSpan({ cls: "ytfree-strip-label", text: label });
+  }
+
+  /**
+   * The row under the bar, with our controls: Hub first, then the note's
+   * sections — icon over label, no outline (Isaiah's pick,
+   * 2026-11-26). Hub moved here from the bar on 2026-11-27 so the bar's tools
+   * can sit symmetrically around the speed.
+   */
+  private buildStrip(): void {
+    const jump = this.options.onJump;
+    const moment = this.options.onJumpToMoment;
+    const hub = this.options.onOpenHub;
+    if (!jump && !hub) return;
+    const row = this.container.createDiv({ cls: "ytfree-sections ytfree-strip" });
+    const add = (label: string, icon: string, title: string, run: () => void): HTMLButtonElement => {
+      const el = row.createEl("button", {
+        cls: "ytfree-section-link ytfree-strip-btn",
+        attr: { type: "button", title, "aria-label": title },
+      });
+      this.paintStripButton(el, label, icon);
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        run();
+      });
+      return el;
+    };
+    if (hub) add("Hub", "layout-grid", "Back to the hub", hub).addClass("ytfree-btn-hub");
+    // SPIKE: the strip's way back from YouTube's player, in Hub's slot.
+    const real = this.ytToggle;
+    if (this.options.topRow && this.options.ytBack === "strip" && real) {
+      this.container.addClass("ytfree-strip-back");
+      add("Our player", "undo-2", "Back to our player", () => real.click()).addClass("ytfree-strip-ours");
+    }
+    if (jump) {
+      const links: Array<[SectionName, string, string]> = [
+        ["notes", "Notes", "pencil-line"],
+        ["description", "Description", "file-text"],
+        ["transcript", "Transcript", "captions"],
+      ];
+      for (const [section, label, icon] of links) {
+        // Transcript always lands on the paragraph being spoken and follows
+        // along until the reader scrolls (Isaiah, 2026-11-27) — the job "This
+        // moment" used to do, so that button is gone.
+        const run =
+          section === "transcript" && moment
+            ? () => moment(this.video.currentTime)
+            : () => jump(section);
+        const el = add(label, icon, `Go to ${label}`, run);
+        // main.ts tells Notes apart by this: it is the one button that keeps the
+        // keyboard up rather than putting it away.
+        el.dataset.ytfreeSection = section;
+        if (section === "transcript" && moment) {
+          this.followBtn = el;
+          el.setAttribute("title", "Go to this moment in the transcript and follow along");
+          el.setAttribute("aria-label", "Go to this moment in the transcript and follow along");
+        }
+      }
+    }
+    row.style.setProperty(
+      "--ytfree-strip-count",
+      String(row.querySelectorAll(":scope > button:not(.ytfree-strip-ours)").length),
+    );
   }
 
   /**
@@ -3528,6 +4051,8 @@ export class YtFreePlayer {
   }
 
   destroy(): void {
+    this.transportCleanup?.();
+    this.transportCleanup = null;
     // Before the flag, or the report refuses itself: closing the note is the
     // most common way a session ends, and it is the position that matters most.
     if (this.ytEmbed) {

@@ -30,31 +30,35 @@ variables, so it works in light, dark and community themes.
 ## In v1
 
 ### Hub and lists (hub, search, channel screen)
-- Phone: one column of full-width cards. Thumbnail, then a 2-column row: channel initial in a
-  coloured circle, and the whole title with "Channel · age" under it. Dismiss × at the end of the row.
-- Desktop and tablet: the same card in a responsive grid.
-- Thumbnails move from `mqdefault` (320 px) to `hqdefault` (480 px, cropped to 16:9) so they are
-  not blurry at full width. Images stay lazy-loaded.
+*As built after Isaiah's device rounds, 2026-11-26 to 2026-11-27.*
+- Whole titles everywhere, never "…". Coloured channel initial (real avatars: #139).
+- Phone: row cards. A 144 px picture on the left with the whole title and "Channel · age" beside it,
+  and the four actions (Preview, Watch, Save, Remove) in a row under both: about five videos to a
+  screen. The six filters are wrapping pills under the header; the channel list keeps its button.
+  The filter box is behind an icon, Search YouTube is its icon, and scrolling down folds the pills
+  and count away (fix for the jumpy fold: its own thread).
+- Desktop (spike, awaiting a pick): one column, the picture on the left with its actions directly
+  under it, so the actions sit at the same offset from every card's top (Isaiah's triage rule).
 - Duration badge and progress bar stay on the thumbnail. Saved marker stays top-left.
-- Filter pills replace the phone's disclosure button for the six filters (Inbox, In progress, Saved,
-  Hidden, History, Everything). They **wrap onto a second line** rather than scroll sideways (the
-  no-horizontal-scroll rule in MOBILE-UX.md stands). The channel list keeps its own button.
 
 ### Player (note, Preview, pinned)
-- **On the picture:** Back 10, Play, Forward 10. Play is 56 px, at the exact centre; back and
-  forward are 40 px, 24 px either side. Shown while paused; while playing they fade after 3 s and a
-  tap on the picture brings them back. Hidden when YouTube's embedded player (the fallback) is
-  showing, so they never block YouTube's own controls.
-- **Strip row 1:** elapsed time, seek bar, total time.
-- **Fullscreen** sits in the picture's bottom-right corner (36 px), so the tools row is symmetric.
-- **Strip row 2 (tools):** a 7-column grid, `repeat(3, 1fr) 72px repeat(3, 1fr)`: Hub, PiP, HD |
-  speed | Collapse, Share, Options. The speed pill is a fixed 72 px wide with its value centred, so
-  1×, 1.25×, 1.75× and 2× all sit in the same place and nothing beside it moves. On a phone this replaces today's transport row and side row, so the
-  player loses a row.
-- **Strip row 3 (notes only):** Notes, Description, Transcript, This moment as four equal
-  icon-over-label buttons (22 px icon, 12 px label, 56 px tall, no outline; Isaiah, 2026-11-26).
-  Same behaviour as today's section links (Notes still folds the video only while the keyboard is up).
-- No button is removed and none moves into Options.
+*As built. Our controls replace the platform's (Isaiah, 2026-11-27); a note can opt back with
+`ytfree_controls: built-in`.*
+- **On the picture, after a tap:** a dark scrim with solid white Back 10, Play, Forward 10, Play at
+  the exact centre, and the seek row (time, bar, time) along the foot. A tap that is not on a control
+  hides them; while playing they fade after 3 s. Hidden while YouTube's player has the picture.
+- **Seeking:** dragging the bar shows the frame under the finger. Letting go somewhere new offers a
+  "Back to 12:04" pill for 8 s, with ×. The purple progress line is gone.
+- **Gestures on the picture:** double-tap the left or right third to skip 10 s (each further tap
+  adds 10 s); press and hold for 2x while held; swipe up for full screen; swipe down to leave full
+  screen, or for Picture-in-Picture. The note below scrolls as before.
+- **Bar:** seven equal cells, PiP, Fullscreen, HD | speed | Collapse, Share, Options. The speed is
+  the same width as the rest and closes up its letters at 1.25x, so nothing moves.
+- **Strip:** Hub, Notes, Description, Transcript, icon over label. Transcript jumps to the moment
+  being spoken and follows along until you scroll (it lights while following); "This moment" is gone.
+- Bar, strip and channel row are one grey block, edge to edge.
+- Spike, awaiting a pick: `ytfree_layout: top` puts the tools on the picture's top row (YouTube's
+  layout); the bar then shows only while YouTube's player is up, holding the way back.
 
 ### Preview
 - Phone sheet: player on top, then the whole title and facts, then Watch / Save / Remove as three
@@ -89,17 +93,16 @@ variables, so it works in light, dark and community themes.
 | Community themes | Every colour outside the stage is an Obsidian variable. Check in Default, Minimal and AnuPpuccin, light and dark. |
 
 ## Manual test (phone, then desktop)
-1. Open the hub. Each card shows a full-width picture and its **whole** title, however long.
-2. Tap each filter pill. The list changes; the pills wrap if they need two lines; nothing scrolls sideways.
-3. Open a video note. Play is in the exact centre of the picture, with back and forward the same
-   distance either side. Play: they fade after about 3 s; tap the picture and they come back.
-4. Under the picture: the seek bar, then one row with speed in the middle (Hub, PiP, Fullscreen
-   left; HD, Collapse, Share, Options right), then Notes, Description, Transcript, This moment.
-   Each of those buttons still does what it does today.
-   Change the speed through 1×, 1.25×, 1.75× and 2×: the pill and the icons beside it do not move.
-   No button label is cut off.
-5. Desktop Preview: nothing touches anything else; the title, actions and tabs line up on one
-   left edge, and the tabs switch between Description and Transcript.
-6. Switch Obsidian to light, then dark. The stage stays black; everything else follows the theme.
-7. Desktop: open Preview. Video on the right, whole title and actions on the left.
-8. Search and a channel screen show the same cards as the hub.
+1. Hub on a phone: row cards with whole titles, about five to a screen. Tap each pill; the list
+   changes and nothing scrolls sideways. The filter icon opens the filter box.
+2. Open a video note. Tap the picture: dim scrim, solid white controls, Play dead centre, seek row at
+   the foot. Tap off the controls: they go. Play: they fade after 3 s.
+3. Drag the seek bar: the picture follows. Let go far away: "Back to …" appears; tap it to return.
+4. Double-tap the right third: +10s, more taps add 10s. Left third goes back. Press and hold: 2x
+   badge, normal speed on release. Swipe up: full screen. Swipe down: out of full screen; again: PiP.
+5. Bar: PiP, Fullscreen, HD | speed | Collapse, Share, Options. Step speed through 1x, 1.25x, 1.75x,
+   2x: nothing moves. Strip: Hub, Notes, Description, Transcript, no label cut off.
+6. Transcript: jumps to the current paragraph and follows; scroll the note and following stops.
+7. HD: YouTube's player takes the picture; the HD button under it brings ours back.
+8. Desktop Preview: video right, whole title, actions and tabs on the left; tabs switch.
+9. Light and dark: the picture area stays dark; everything else follows the theme.

@@ -24,7 +24,15 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 3. #141 OPML export (nightly build): rss button on Manage subscriptions + Settings > Subscriptions
    writes `YouTube for You subscriptions.opml` to the vault root (`src/opml.ts`). Needs Isaiah's
    on-device check (button look, opening the file in an RSS app on iOS).
-4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+4a. Preview sideways on a phone (docs/V1-SCOPE-PREVIEW-LANDSCAPE.md, branch
+   `claude/project-thread-0xodmp` into cb7hxd): player left at full height, the rest on the right.
+   Needs Isaiah's phone test. Harness: `node scripts/preview-landscape-harness.mjs`.
+4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
+   `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
+   (2026-11-27): `ownTransport` is now the default; a note opts out with `ytfree_controls: built-in`.
+   Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP. Spikes awaiting a pick:
+   `ytfree_layout: top` (tools on the picture) and the one-column desktop hub.
+   Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`. Needs Isaiah's phone check.
 5. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
