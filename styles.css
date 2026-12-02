@@ -2290,7 +2290,8 @@ body.ytfree-immersive-open {
 /* The back arrow on the search screen is not inside `.ytfree-hub-actions`, so
    it had 0.3em of padding and nothing else — a ~22px target. Same fixed box the
    action buttons get, for the same reason. */
-.ytfree-hub-back {
+.ytfree-hub-back,
+.ytfree-manage-export {
   width: 32px;
   height: 32px;
   padding: 0;
@@ -2298,7 +2299,8 @@ body.ytfree-immersive-open {
   border-radius: var(--radius-s);
 }
 
-.ytfree-hub-back .svg-icon {
+.ytfree-hub-back .svg-icon,
+.ytfree-manage-export .svg-icon {
   width: var(--icon-m);
   height: var(--icon-m);
 }
@@ -3000,7 +3002,8 @@ body.ytfree-immersive-open {
   font-size: var(--font-ui-small);
 }
 
-.ytfree-hub.ytfree-phone .ytfree-hub-back {
+.ytfree-hub.ytfree-phone .ytfree-hub-back,
+.ytfree-hub.ytfree-phone .ytfree-manage-export {
   width: 44px;
   height: 44px;
 }

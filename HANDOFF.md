@@ -21,11 +21,15 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    localStorage behaviors.
 2. Settings as native sub-pages + README rewrite (docs/V1-SCOPE-SETTINGS-PAGES.md) merged
    (#140, Isaiah device-tested). Store description: its own thread.
-3. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
+3. #141 OPML export (nightly build): rss button on Manage subscriptions + Settings > Subscriptions
+   writes `YouTube for You subscriptions.opml` to the vault root (`src/opml.ts`). Needs Isaiah's
+   on-device check (button look, opening the file in an RSS app on iOS).
+4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
    `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
    (2026-11-27): `ownTransport` is now the default; a note opts out with `ytfree_controls: built-in`.
-   Desktop hub is a one-column spike (actions at a fixed offset from each card's top).
-4. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+   Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP. Spikes awaiting a pick:
+   `ytfree_layout: top` (tools on the picture) and the one-column desktop hub.
+5. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test

@@ -146,6 +146,7 @@ import { showThumbnail, thumbnailCandidates } from "./thumbnail";
 import type { HistoryStore } from "./history-store.ts";
 import { statsLine } from "./history.ts";
 import { wireClearButton } from "./search-clear.ts";
+import { exportSubscriptionsOpml, opmlExportNotice } from "./opml.ts";
 
 export const HUB_VIEW_TYPE = "ytfree-hub";
 
@@ -2273,6 +2274,13 @@ export class HubView extends ItemView {
     const title = header.createDiv({ cls: "ytfree-hub-screen-title" });
     setIcon(title.createSpan({ cls: "ytfree-hub-screen-icon" }), "settings-2");
     title.createSpan({ cls: "ytfree-hub-screen-name", text: "Manage subscriptions" });
+    // Hands every channel's feed to an RSS app for new-video alerts (#141).
+    const exportOpml = header.createEl("button", {
+      cls: "ytfree-hub-icon-button ytfree-manage-export",
+      attr: { type: "button", "aria-label": "Export subscriptions (OPML)", title: "Export subscriptions (OPML)" },
+    });
+    setIcon(exportOpml, "rss");
+    exportOpml.addEventListener("click", () => void exportOpmlWithNotice(this.app, this.store.state));
 
     const tools = root.createDiv({ cls: "ytfree-manage-tools" });
     const add = tools.createEl("button", {
@@ -4854,6 +4862,18 @@ function historyResult(item: HubItem): SearchResult {
     duration: formatDuration(item.durationSeconds),
     thumbnail: item.thumbnail,
   };
+}
+
+/**
+ * Export subscriptions as OPML (#141) — Manage subscriptions and Settings >
+ * Subscriptions both run this, so the file and the Notice are the same.
+ */
+export async function exportOpmlWithNotice(app: App, state: SubscriptionsState): Promise<void> {
+  try {
+    new Notice(opmlExportNotice(await exportSubscriptionsOpml(app.vault, state)), 8000);
+  } catch (err) {
+    new Notice(`YouTube for You: could not export subscriptions — ${String(err)}`);
+  }
 }
 
 /**
