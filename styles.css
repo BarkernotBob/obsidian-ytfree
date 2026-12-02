@@ -5362,11 +5362,44 @@ body.ytfree-immersive-open .ytfree-preview-close {
   color: var(--text-accent);
 }
 
-/* Scrolled down: only the header row stays. */
-.ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-search,
-.ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-pills,
-.ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-status {
-  display: none;
+/*
+ * Scrolled down: only the header row stays. The filter box, the pills and the
+ * count float over the top of the list (which starts its first card under
+ * them, by the block's measured height) and slide up behind the header. A
+ * slide, not `display: none`: folding must not change the list's size, or the
+ * list's end moves, the browser pulls the scroll back, and that reads as
+ * scrolling up — the bounce at the bottom (see src/fold.ts).
+ */
+.ytfree-hub.ytfree-phone .ytfree-hub-body {
+  overflow: hidden;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-fold {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  background: var(--background-primary);
+  transform: translateY(0);
+  transition: transform 200ms ease-out, visibility 0s linear 0s;
+}
+
+.ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-fold {
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition: transform 200ms ease-in, visibility 0s linear 200ms;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-list {
+  padding-top: var(--ytfree-fold-height, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytfree-hub.ytfree-phone .ytfree-hub-fold,
+  .ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-fold {
+    transition: none;
+  }
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-browse-button {
