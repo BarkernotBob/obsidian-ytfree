@@ -3777,6 +3777,11 @@ export default class YtFreePlugin extends Plugin {
         topRow:
           noteFile instanceof TFile &&
           this.app.metadataCache.getFileCache(noteFile)?.frontmatter?.ytfree_layout === "top",
+        ytBack:
+          noteFile instanceof TFile &&
+          this.app.metadataCache.getFileCache(noteFile)?.frontmatter?.ytfree_hd_back === "strip"
+            ? "strip"
+            : "chip",
         ownTransport: !(
           noteFile instanceof TFile &&
           this.app.metadataCache.getFileCache(noteFile)?.frontmatter?.ytfree_controls === "built-in"

@@ -157,6 +157,11 @@ export interface PlayerOptions {
    * the seek row. With `ownTransport` only.
    */
   topRow?: boolean;
+  /**
+   * SPIKE (2026-12-02): where the way back from YouTube's player sits in the
+   * top-row layout — a chip on the picture, or the strip's Hub slot.
+   */
+  ytBack?: "chip" | "strip";
 }
 
 /**
@@ -1723,6 +1728,21 @@ export class YtFreePlayer {
     }
     const full = pick("ytfree-btn-fullscreen");
     if (full) seek.appendChild(full);
+    // SPIKE: the chip way back, on the picture over YouTube's player.
+    const real = this.ytToggle;
+    if (real && this.options.ytBack !== "strip") {
+      const chip = this.stage.createDiv({ cls: "ytfree-yt-back" });
+      const btn = chip.createEl("button", {
+        cls: "ytfree-yt-back-btn",
+        attr: { type: "button", "aria-label": "Back to our player", title: "Back to our player" },
+      });
+      setIcon(btn.createSpan(), "undo-2");
+      btn.createSpan({ text: "Our player" });
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        real.click();
+      });
+    }
     // Pressing any of them is using the controls, so they stay up.
     for (const host of [top, seek]) {
       host.addEventListener("click", () => this.showTransport?.());
@@ -1768,6 +1788,12 @@ export class YtFreePlayer {
       return el;
     };
     if (hub) add("Hub", "layout-grid", "Back to the hub", hub).addClass("ytfree-btn-hub");
+    // SPIKE: the strip's way back from YouTube's player, in Hub's slot.
+    const real = this.ytToggle;
+    if (this.options.topRow && this.options.ytBack === "strip" && real) {
+      this.container.addClass("ytfree-strip-back");
+      add("Our player", "undo-2", "Back to our player", () => real.click()).addClass("ytfree-strip-ours");
+    }
     if (jump) {
       const links: Array<[SectionName, string, string]> = [
         ["notes", "Notes", "pencil-line"],
@@ -1793,7 +1819,10 @@ export class YtFreePlayer {
         }
       }
     }
-    row.style.setProperty("--ytfree-strip-count", String(row.childElementCount));
+    row.style.setProperty(
+      "--ytfree-strip-count",
+      String(row.querySelectorAll(":scope > button:not(.ytfree-strip-ours)").length),
+    );
   }
 
   /**

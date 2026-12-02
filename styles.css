@@ -5266,14 +5266,50 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-.ytfree-own-transport.ytfree-layout-top.is-youtube .ytfree-controls {
-  display: flex;
-  justify-content: center;
-  padding: 4px 0;
+/* SPIKE (2026-12-02), two ways back from YouTube's player in the top-row
+   layout. "chip": a small "Our player" chip on the picture's top-right corner,
+   over YouTube's player. "strip": the strip's Hub slot becomes "Our player"
+   while YouTube's player is up. Both only appear while it is. */
+.ytfree-yt-back {
+  display: none;
 }
 
-.ytfree-own-transport.ytfree-layout-top.is-youtube .ytfree-controls > .ytfree-btn-youtube {
-  display: inline-flex;
+.ytfree-layout-top.is-youtube .ytfree-yt-back {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+}
+
+.ytfree-yt-back button.ytfree-yt-back-btn,
+.ytfree-yt-back button.ytfree-yt-back-btn:hover {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border: none;
+  border-radius: 999px;
+  background-color: rgba(0, 0, 0, 0.7);
+  box-shadow: none;
+  color: #fff;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  --icon-size: 16px;
+}
+
+.ytfree-strip .ytfree-strip-ours {
+  display: none;
+}
+
+.ytfree-strip-back.is-youtube .ytfree-strip .ytfree-btn-hub {
+  display: none;
+}
+
+.ytfree-strip-back.is-youtube .ytfree-strip button.ytfree-strip-ours {
+  display: flex;
+  color: var(--text-accent);
 }
 
 /*
