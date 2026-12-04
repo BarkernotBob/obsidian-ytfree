@@ -489,3 +489,11 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - It leads with the anti-algorithm pitch. "Obsidian feed" is on purpose, so nobody mistakes it for
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
   is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.
+
+### 2026-12-04 (video start blip, #150; [scope](docs/V1-SCOPE-START-ONCE.md))
+
+- **Start once**: with HD wanted, the first Play waits up to 5 s for HD and starts once instead of
+  starting 360p and swapping mid-play. HD later than that still swaps in (Claude's call; the wait
+  length is open to Isaiah's pick).
+- An hls.js stream attached at a position starts loading there (`startPosition`), which removes
+  the "pop back a few seconds" after a swap.

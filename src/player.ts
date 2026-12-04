@@ -16,7 +16,7 @@ import type { PlaybackWindow, SilenceSource } from "./silence.ts";
 import type { ResolvedStream, StreamProvider } from "./stream.ts";
 import { fullscreenPress } from "./fullscreen.ts";
 import { dropOnJump, VIRTUAL_FRAG_POLICY, virtualLoader } from "./virtual-loader.ts";
-import { badgeText, bufferedAhead, HD_WAIT_MS, hdStartPhase, rungPhase, within } from "./hd-status.ts";
+import { badgeText, bufferedAhead, HD_PLAY_WAIT_MS, HD_WAIT_MS, hdStartPhase, rungPhase, within } from "./hd-status.ts";
 import type { HdState } from "./hd-status.ts";
 import { shouldLeaveFullscreenForBackground, shouldResumeSystemPause } from "./keep-playing.ts";
 import { KEEPALIVE_MAX_MS, silentWav } from "./silent-audio.ts";
@@ -3166,15 +3166,19 @@ export class YtFreePlayer {
       return;
     }
 
-    const resumeAt = this.video.currentTime;
+    // No metadata yet means 360p's own resume seek has not landed, and
+    // `currentTime` still reads 0.
+    const resumeAt = this.video.readyState > 0 ? this.video.currentTime : this.resumeSeconds();
     const wasPlaying = !this.video.paused && !this.video.ended;
     this.upgraded = true;
     // Paused (a note opened and not played yet): nobody is watching the climb,
     // and hls.js only climbs while it plays, so the low first rung it picked
     // would sit there as "HD loading" until Play. Start on the top rung
     // instead, so the buffer ahead fills in full HD and Play opens sharp.
-    // Playing, the climb stays: a top-rung start would stall the picture.
-    this.attach(stream, resumeAt, wasPlaying, !wasPlaying);
+    // Playing, or a Play waiting on this (`playWhenHd`), the climb stays: a
+    // top-rung start would stall the picture.
+    const starting = wasPlaying || this.pendingPlay;
+    this.attach(stream, resumeAt, wasPlaying, !starting);
   }
 
   /**
@@ -3217,6 +3221,11 @@ export class YtFreePlayer {
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
+        // Where to load first and where to start (#150). Left at -1, hls.js
+        // fetched the opening seconds first and started there whenever the
+        // element dropped the resume seek made before it had metadata, which
+        // on a mid-play swap played the last few seconds again.
+        ...(resumeAt > 0 ? { startPosition: resumeAt } : {}),
         // A stitched stream's playlists exist only in memory and its bytes
         // come through `requestUrl`; see `virtual-loader.ts`.
         // A minute ahead at most: this is a stream, and every byte past what
@@ -3413,8 +3422,50 @@ export class YtFreePlayer {
       this.setPendingPlay(true);
       return;
     }
+    // The first Play with HD wanted looks HD up before anything starts, so the
+    // video starts once, in HD, instead of starting in 360p and stopping a few
+    // seconds in for the swap (#150).
+    if (this.hdOnPlay && !this.started) {
+      void this.playWhenHd();
+      return;
+    }
     this.setPendingPlay(false);
     void this.video.play().catch(() => { /* a gesture may still be required */ });
+  }
+
+  /**
+   * The first Play, held for at most `HD_PLAY_WAIT_MS` while HD is looked up
+   * (#150). Before this, 360p started at once and HD replaced it mid-play,
+   * which reads as play, stop, play. HD in time: it is attached where 360p
+   * stands and starts there, once. HD late or failed: 360p plays now and a
+   * late HD gets the ordinary swap. A Pause meanwhile clears `pendingPlay`,
+   * and then nothing starts.
+   */
+  private async playWhenHd(): Promise<void> {
+    const onPlay = this.hdOnPlay;
+    if (!onPlay) return;
+    this.video.removeEventListener("play", onPlay);
+    this.hdOnPlay = null;
+    const gen = this.qualityGen;
+    this.setPendingPlay(true);
+    this.setHd({ phase: "finding", height: this.hdState.height });
+    this.onStatus("Waiting for HD…");
+    const quality = this.provider("quality", false);
+    quality.catch(() => undefined);
+    const hd = await within<ResolvedStream | null>(quality, HD_PLAY_WAIT_MS);
+    if (this.destroyed) return;
+    this.onStatus(null);
+    if (hd) {
+      // Checks the pick, the HD-ness and the device itself; any "no" leaves
+      // 360p in place, and the Play still pending is honoured below.
+      await this.upgrade(Promise.resolve(hd), gen);
+      if (this.upgraded && gen === this.qualityGen) return;
+    }
+    if (this.destroyed) return;
+    if (this.pendingPlay) this.play();
+    // Timed out: a late HD still gets its normal swap; a failed one settles
+    // into "no HD" inside `upgrade`.
+    if (!hd && gen === this.qualityGen && this.wantHd && !this.local) void this.upgrade(quality, gen);
   }
 
   /**
