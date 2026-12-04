@@ -489,3 +489,10 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - It leads with the anti-algorithm pitch. "Obsidian feed" is on purpose, so nobody mistakes it for
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
   is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.
+
+### 2026-12-04 (new-video alerts, Isaiah)
+
+- New-video phone alerts use the **built-in Alerts page** (webhook to ntfy.sh, Format Text), not a
+  24/7 server poller. Accepted limit: alerts only fire when Obsidian is open somewhere and polls.
+- Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
+  several videos or the test open the subscriptions hub.
