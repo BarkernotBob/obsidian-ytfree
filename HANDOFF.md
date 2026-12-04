@@ -15,6 +15,8 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. #150 start blip (branch `claude/project-thread-u7q4md`): first Play waits up to 5 s for HD, hls.js
+   starts at the resume position. Needs Isaiah's phone test (docs/V1-SCOPE-START-ONCE.md).
 1. 0.2.2 is out and the store scan shows 0 warnings (Caution label gone). Remaining scan
    "Recommendations": `display`/`setDynamicTooltip`/`setWarning` (kept for Obsidian < 1.13,
    Isaiah's choice), `virtual-loader` `timeout`, and the Vault enumeration / Clipboard /
