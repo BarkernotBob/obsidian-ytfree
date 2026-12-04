@@ -20,6 +20,7 @@ import {
   NOTIFIED_LIMIT,
   buildPayload,
   buildRequest,
+  clickUrl,
   describeTestOutcome,
   describeWebhook,
   isValidWebhook,
@@ -439,4 +440,20 @@ test("the test button reports what happened, including the failure", () => {
 
 test("the empty message is never sent as a notification", () => {
   assert.equal(notificationMessage([]), "");
+});
+
+test("tapping the alert opens the video in the plugin, or the hub for several", () => {
+  const one = buildPayload([item("aaaaaaaaaaa")], NOW);
+  const click = buildRequest(one, "text").headers.Click;
+  assert.equal(click, "obsidian://ytfree?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Daaaaaaaaaaa");
+  // The handler gets back the exact YouTube URL.
+  assert.equal(new URL(click).searchParams.get("url"), "https://www.youtube.com/watch?v=aaaaaaaaaaa");
+  assert.equal(buildRequest(one, "json").headers.Click, click);
+
+  const two = buildPayload([item("aaaaaaaaaaa"), item("bbbbbbbbbbb")], NOW);
+  assert.equal(clickUrl(two), "obsidian://ytfree?view=subscriptions");
+  assert.equal(clickUrl(testPayload(NOW)), "obsidian://ytfree?view=subscriptions");
+  // A header must be plain ASCII, whatever the title holds.
+  const odd = buildPayload([item("aaaaaaaaaaa", { title: "Café — ünïcode 🎬" })], NOW);
+  assert.match(buildRequest(odd, "text").headers.Click, /^[\x21-\x7e]+$/);
 });
