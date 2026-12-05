@@ -60,3 +60,6 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 - Desktop HD byte ranges go over Node `https`, not `requestUrl`; a request Node cannot make at
   all (no status, no byte) switches that stream to `requestUrl` for good. The loader does not
   enforce `maxTimeToFirstByteMs` (only `maxLoadTimeMs`): `requestUrl` reports no first byte.
+- hls.js gets `startPosition` = the resume point (#150), reset to -1 after the first fragment
+  buffers. Without it the mid-play 360p→HD swap fetched the opening fragment first (longer
+  pause) and, where a browser drops a pre-metadata seek, restarted near 0:00.
