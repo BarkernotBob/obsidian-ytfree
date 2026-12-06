@@ -24,8 +24,11 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 3. #141 OPML export (nightly build): rss button on Manage subscriptions + Settings > Subscriptions
    writes `YouTube for You subscriptions.opml` to the vault root (`src/opml.ts`). Needs Isaiah's
    on-device check (button look, opening the file in an RSS app on iOS).
-4. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
-5. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+4. Alerts tap-through (2026-12-04): ntfy `Click` header opens the video in the plugin
+   (`obsidian://ytfree?url=…`) or the hub for several; addendum in docs/V1-SCOPE-NOTIFICATIONS.md.
+   Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
+5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+6. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test
