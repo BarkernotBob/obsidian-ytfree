@@ -157,6 +157,7 @@ function fakePlugin() {
     refreshPinnedPlayers: note("refreshPinnedPlayers"),
     refreshSmartSpeed: note("refreshSmartSpeed"),
     stopFollowingTranscript: note("stopFollowingTranscript"),
+    updateChecker: { settingChanged: note("updateCheckSettingChanged") },
     resetResolver: note("resetResolver"),
     resetFfmpeg: note("resetFfmpeg"),
     vaultPath: () => "/vault",

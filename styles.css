@@ -4609,3 +4609,36 @@ body.ytfree-immersive-open .ytfree-preview-close {
 .ytfree-notice-undo {
   margin-left: 0.4em;
 }
+
+/* "A newer version is out" (docs/V1-SCOPE-UPDATE-NOTICE.md). Empty = hidden. */
+.ytfree-hub-update {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0.5em 0.8em 0;
+  padding: 0.35em 0.4em 0.35em 0.8em;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  font-size: var(--font-ui-small);
+  flex: 0 0 auto;
+}
+
+.ytfree-hub-update:empty {
+  display: none;
+}
+
+.ytfree-hub-update-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ytfree-hub-update-link {
+  flex: 0 0 auto;
+  font-weight: var(--font-semibold);
+  color: var(--text-accent);
+  text-decoration: none;
+}
+
+.ytfree-hub-update-close {
+  flex: 0 0 auto;
+}

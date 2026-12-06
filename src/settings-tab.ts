@@ -700,6 +700,15 @@ export class YtFreeSettingTab extends PluginSettingTab {
         "Writes what the player does to the developer console, and adds a command that lists this session's YouTube requests. Turn on only to report a bug.",
         () => plugin.refreshPinnedPlayers(),
       ),
+      {
+        ...this.toggle(
+          "checkForUpdates",
+          "Check for plugin updates",
+          "Once a day, look up the newest release on GitHub and show a notice in the hub when an update is available. Off, nothing is checked.",
+          () => plugin.updateChecker.settingChanged(),
+        ),
+        aliases: ["update", "new version"],
+      },
     );
     return rows;
   }

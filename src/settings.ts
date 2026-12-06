@@ -141,6 +141,12 @@ export interface YtFreeSettings {
    * anyone who wants 038's behaviour back.
    */
   warmOnOpen: boolean;
+  /**
+   * Once a day, read the latest release's `manifest.json` from GitHub and say
+   * in the hub when a newer version is out. On by default; off sends nothing.
+   * See `update-check.ts`.
+   */
+  checkForUpdates: boolean;
 }
 
 export const DEFAULT_SETTINGS: YtFreeSettings = {
@@ -198,6 +204,7 @@ export const DEFAULT_SETTINGS: YtFreeSettings = {
   debugLogs: false,
   // Off (GitHub #66): nothing goes to YouTube before Play. See the field.
   warmOnOpen: false,
+  checkForUpdates: true,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
