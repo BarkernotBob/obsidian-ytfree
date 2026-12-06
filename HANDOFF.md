@@ -66,3 +66,7 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 - hls.js gets `startPosition` = the resume point (#150), reset to -1 after the first fragment
   buffers. Without it the mid-play 360p→HD swap fetched the opening fragment first (longer
   pause) and, where a browser drops a pre-metadata seek, restarted near 0:00.
+- `npm run build` fails on a broken styles.css (unclosed `{`, stray `}`, merge markers;
+  `scripts/check-css.mjs`). The vault build merges several branches that each append to the end
+  of styles.css; an interleaving merge once left 3 `{` open and the phone dropped every rule
+  after them (2026-12-06). Rebuild the file from each branch's own copy, never by hand-merging.
