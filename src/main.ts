@@ -1216,6 +1216,21 @@ export default class YtFreePlugin extends Plugin {
 
     // What this session has asked YouTube for (GitHub #36), so a flag can be
     // traced to a number rather than a guess.
+    // Background-audio test (2026-12-06): does an <audio> element play
+    // through leaving the app without the video's hiccup?
+    this.addCommand({
+      id: "test-audio-only",
+      name: "Test background audio (audio only)",
+      checkCallback: (checking) =>
+        this.developerCommand(checking, () => {
+          const entry = this.watchingEntry();
+          new Notice(
+            `YouTube for You: ${entry ? entry.player.toggleAudioOnlyTest() : "play a video first, then run this."}`,
+            8000,
+          );
+        }),
+    });
+
     this.addCommand({
       id: "show-youtube-requests",
       name: "Show YouTube requests this session",

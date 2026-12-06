@@ -499,8 +499,8 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 
 ### 2026-12-06 (background audio on the phone, Isaiah)
 
-- A video paused in the app stays the lock screen's Now Playing source after leaving Obsidian, so
-  headphone or lock-screen Play resumes it (podcast-app behavior). Held by the silent loop, one-hour cap.
+- Paused video: the lock-screen card must be **accurate** (shows paused, clock still). Isaiah chose
+  this over headphone resume much later, so no silent loop plays for a paused video.
 - Fullscreen then lock must keep playing (regression of #123).
-- The short stutter on leaving the app: iOS pauses `<video>` in the background; gap-free needs the
-  "audio twin" (docs/V1-SCOPE-SEAMLESS-BACKGROUND.md part 3). Decision pending.
+- The short stutter on leaving the app happens with no pause event (inside iOS's video pipeline);
+  an audio-only test decides whether the "audio twin" is worth building.

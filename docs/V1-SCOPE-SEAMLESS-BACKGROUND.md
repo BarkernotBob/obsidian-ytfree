@@ -63,3 +63,29 @@ Before: Settings, YouTube for You, Advanced, turn on Debug log.
    Expect: this video resumes where it was.
 4. Same as 3, but pause from the lock screen. Expect: the same.
 5. Play to the end, lock. Expect: nothing held, the tile does not resume it.
+
+## Round 2 (2026-12-06, after Isaiah's first phone test and log)
+
+What the log showed:
+- Inline, leaving the app fires **no pause at all**. The stutter happens inside iOS's own video
+  pipeline, so pausing/resuming is not its cause and the audio twin is unproven.
+- Fullscreen, lock: iOS paused 215 ms before the page went hidden, we resumed, closing fullscreen
+  paused it again 290 ms later, we resumed again: two gaps. It did keep playing.
+- Paused in the app: the silent loop made iOS show the card as playing with its clock running.
+
+Isaiah chose an **accurate card** over resume-much-later. So:
+1. No silent loop for a paused video at all (in-app pause, lock-screen pause, AirPods pause).
+   The card shows paused. iOS suspends Obsidian a while after the sound stops, so a Play much later
+   may find nothing. Part 1 above is dropped.
+2. Fullscreen, lock: after leaving fullscreen the resume waits 300 ms for fullscreen to finish
+   closing (its second pause is swallowed), so there is one gap instead of two.
+3. Developer command "Test background audio (audio only)" (palette, Debug log on): plays the
+   video's sound from an `<audio>` element, to test whether audio elements avoid the hiccup.
+
+### Test on the phone (round 2)
+
+1. Play inline, pause in the app. Pull down Control Centre. Expect: the card shows paused, clock still.
+2. Play, tap Fullscreen, lock. Expect: keeps playing, one short gap at most (not two).
+3. Play a video at 360p (⋯ pop-out, Quality 360p). Open the command palette, run "Test background
+   audio (audio only)". Expect a notice and the sound continuing. Swipe home, then lock. Listen:
+   is there a hiccup? Come back, run the command again to stop.
