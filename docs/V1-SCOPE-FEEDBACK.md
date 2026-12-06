@@ -1,6 +1,6 @@
 # v1 scope — send feedback, bug reports and ideas from inside the plugin
 
-Gate required before build. Written 2026-12-02. **Status: awaiting Isaiah's OK.**
+Gate required before build. Written 2026-12-02. **Approved by Isaiah 2026-12-06 ("Go"), with one addition: an entry in the player's ⋯ pop-out.** Built on PR #145.
 
 **One sentence:** a "Send feedback" screen inside the plugin lets anyone write a
 bug report, idea or comment, shows them exactly what extra info will be attached,
@@ -22,8 +22,10 @@ Three ways to open the same screen:
 1. **Command palette:** "Send feedback or report a bug".
 2. **Settings:** a "Help and feedback" row at the bottom of the settings root
    (a sub-page on Obsidian 1.13+, a plain row on the older fallback).
-3. **Hub ⋯ menu:** "Send feedback". (The hub is where people are when
-   something goes wrong.)
+3. **Hub menu:** "Send feedback" at the foot of the channel list (the hub has
+   no ⋯ menu; this is the phone's drop-down menu and the desktop sidebar).
+4. **Player ⋯ pop-out** (Isaiah, 2026-12-06): "Send feedback or report a
+   bug…" under "All YouTube for You settings…". Opens on *Something's broken*.
 
 The screen (an Obsidian modal, phone and desktop):
 
@@ -53,8 +55,8 @@ The screen (an Obsidian modal, phone and desktop):
   field ids match what the plugin pre-fills (GitHub issue forms accept
   `?template=bug.yml&what=…&info=…`). Template labels apply even for
   strangers, which plain `?labels=` does not.
-- `.github/ISSUE_TEMPLATE/config.yml` keeps Isaiah's two templates but
-  describes them as "Owner only".
+- Isaiah's two templates are left exactly as they are (renaming them could
+  break the nightly routine that reads them).
 - **The nightly build routine must ignore `user-report` issues and anything
   not opened by BarkernotBob.** The repo is public: once there is a front
   door, a stranger's issue that looks like a Planned change could otherwise be
@@ -86,8 +88,9 @@ too few.
 
 ## Limits to know
 
-- URLs over ~8,000 characters get cut by browsers/GitHub. The plugin trims the
-  text box at 6,000 characters and tells the user if it did.
+- URLs over ~8,000 characters get cut by browsers/GitHub. The link carries at
+  most 6,000 characters of *encoded* text (an accented letter counts as six);
+  the plugin says so if it cut anything. Copy is never cut.
 - On iOS, `window.open` hands off to Safari; the user lands back in Obsidian
   with the swipe-back gesture. Same as any link today.
 
@@ -99,7 +102,7 @@ too few.
    in and the `bug` + `user-report` labels shown. (Don't submit.)
 3. Toggle App info off → the info block is gone from the GitHub page.
 4. **Copy instead** → paste into a note: same text.
-5. Settings → Help and feedback opens the same screen; hub ⋯ → Send feedback too.
+5. Settings → Help and feedback opens the same screen; hub menu → Send feedback and the player's ⋯ → Send feedback or report a bug… too.
 6. Desktop: steps 1–2 open the default browser.
 7. The grey "what's attached" preview never shows a video title, channel or note
    name.

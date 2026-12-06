@@ -4609,3 +4609,109 @@ body.ytfree-immersive-open .ytfree-preview-close {
 .ytfree-notice-undo {
   margin-left: 0.4em;
 }
+
+/* ------------------------------------------------------------------ Send feedback
+   docs/V1-SCOPE-FEEDBACK.md. The hub's link sits at the foot of the channel
+   list; the screen is an ordinary modal. */
+
+.ytfree-hub-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  width: 100%;
+  min-height: 36px;
+  margin-top: var(--size-4-3);
+  padding: 0 var(--size-4-2);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-feedback {
+  min-height: 44px;
+}
+
+.ytfree-hub-feedback-icon {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-hub-feedback:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+.ytfree-feedback-intro,
+.ytfree-feedback-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: 0 0 var(--size-4-3);
+}
+
+.ytfree-feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.ytfree-feedback-kind {
+  flex: 1 1 0;
+  min-width: 8em;
+  min-height: 44px;
+  white-space: normal;
+}
+
+.ytfree-feedback-kind.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.ytfree-feedback-text {
+  display: block;
+  width: 100%;
+  min-height: 8em;
+  margin-bottom: var(--size-4-3);
+  resize: vertical;
+  font-size: var(--font-ui-medium);
+}
+
+.ytfree-feedback-info-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.ytfree-feedback-info {
+  margin: 0 0 var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ytfree-feedback-info.is-off {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.ytfree-feedback-buttons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback-buttons button {
+  min-height: 44px;
+}
