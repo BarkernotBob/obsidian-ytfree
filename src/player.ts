@@ -147,21 +147,10 @@ export interface PlayerOptions {
   /**
    * Our controls instead of the platform's: no `controls` attribute, and
    * `buildOwnTransport` draws Back, Play, Forward and the seek row on the
-   * picture. The default since 2026-11-27; a note opts out with
-   * `ytfree_controls: built-in`.
+   * picture, with the tools on its top row, YouTube's way (Isaiah: ours
+   * 2026-11-27, the top row 2026-12-06).
    */
   ownTransport?: boolean;
-  /**
-   * SPIKE (2026-11-27): YouTube's layout. The tools move from the bar under the
-   * video onto the top of the picture with the transport, and Fullscreen joins
-   * the seek row. With `ownTransport` only.
-   */
-  topRow?: boolean;
-  /**
-   * SPIKE (2026-12-02): where the way back from YouTube's player sits in the
-   * top-row layout — a chip on the picture, or the strip's Hub slot.
-   */
-  ytBack?: "chip" | "strip";
 }
 
 /**
@@ -646,7 +635,7 @@ export class YtFreePlayer {
     }
 
     this.buildControls();
-    if (options.ownTransport && options.topRow) this.moveToolsToTopRow();
+    if (options.ownTransport) this.moveToolsToTopRow();
     this.trackSmartSpeed();
 
     // Native error path (direct mp4, and some HLS failures).
@@ -1692,7 +1681,7 @@ export class YtFreePlayer {
   }
 
   /**
-   * SPIKE: YouTube's layout (see `PlayerOptions.topRow`). Collapse goes to the
+   * YouTube's layout (Isaiah, 2026-12-06). Collapse goes to the
    * picture's top-left, the speed and the other tools to its top-right, and
    * Fullscreen to the end of the seek row — all of them shown and hidden with
    * the transport. The bar itself stays in the page at no height, because the
@@ -1728,20 +1717,21 @@ export class YtFreePlayer {
     }
     const full = pick("ytfree-btn-fullscreen");
     if (full) seek.appendChild(full);
-    // SPIKE: the chip way back, on the picture over YouTube's player.
-    const real = this.ytToggle;
-    if (real && this.options.ytBack !== "strip") {
-      const chip = this.stage.createDiv({ cls: "ytfree-yt-back" });
-      const btn = chip.createEl("button", {
-        cls: "ytfree-yt-back-btn",
-        attr: { type: "button", "aria-label": "Back to our player", title: "Back to our player" },
+    // Collapsed, the top row folds away with the picture, so the way back is
+    // a row of its own where the picture was (Isaiah, 2026-12-06: "there's no
+    // undo"). CSS shows it only while the reader's own collapse holds.
+    if (this.options.onToggleCollapse) {
+      const unfold = this.container.createEl("button", {
+        cls: "ytfree-unfold",
+        attr: { type: "button", title: "Show the video again", "aria-label": "Show the video again" },
       });
-      setIcon(btn.createSpan(), "undo-2");
-      btn.createSpan({ text: "Our player" });
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        real.click();
+      setIcon(unfold.createSpan({ cls: "ytfree-unfold-icon" }), "chevrons-down");
+      unfold.createSpan({ text: "Show video" });
+      unfold.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.options.onToggleCollapse?.();
       });
+      bar.before(unfold);
     }
     // Pressing any of them is using the controls, so they stay up.
     for (const host of [top, seek]) {
@@ -1788,9 +1778,10 @@ export class YtFreePlayer {
       return el;
     };
     if (hub) add("Hub", "layout-grid", "Back to the hub", hub).addClass("ytfree-btn-hub");
-    // SPIKE: the strip's way back from YouTube's player, in Hub's slot.
+    // The way back from YouTube's player takes Hub's slot while it is up: the
+    // strip is outside the picture, so YouTube's player can never cover it.
     const real = this.ytToggle;
-    if (this.options.topRow && this.options.ytBack === "strip" && real) {
+    if (real) {
       this.container.addClass("ytfree-strip-back");
       add("Our player", "undo-2", "Back to our player", () => real.click()).addClass("ytfree-strip-ours");
     }

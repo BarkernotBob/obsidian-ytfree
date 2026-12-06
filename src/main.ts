@@ -3771,21 +3771,9 @@ export default class YtFreePlugin extends Plugin {
         // builds its own `.ytfree-stage` around the video, which is what the
         // line needs to be able to sit on the picture's bottom edge.
         mediaHost: mobile ? media : undefined,
-        // Ours everywhere (Isaiah, 2026-11-27). A note can still ask for the
-        // platform's own with `ytfree_controls: built-in`, for comparison.
-        // SPIKE: `ytfree_layout: top` puts the tools on the picture, YouTube's way.
-        topRow:
-          noteFile instanceof TFile &&
-          this.app.metadataCache.getFileCache(noteFile)?.frontmatter?.ytfree_layout === "top",
-        ytBack:
-          noteFile instanceof TFile &&
-          this.app.metadataCache.getFileCache(noteFile)?.frontmatter?.ytfree_hd_back === "strip"
-            ? "strip"
-            : "chip",
-        ownTransport: !(
-          noteFile instanceof TFile &&
-          this.app.metadataCache.getFileCache(noteFile)?.frontmatter?.ytfree_controls === "built-in"
-        ),
+        // Ours everywhere, tools on the picture's top row (Isaiah, 2026-11-27
+        // and 2026-12-06).
+        ownTransport: true,
         // Phones only. A desktop has a mouse on the native scrubber and no host
         // gesture to take the movement away in the first place.
         dragSeek: mobile,

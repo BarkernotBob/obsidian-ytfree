@@ -42,8 +42,8 @@ variables, so it works in light, dark and community themes.
 - Duration badge and progress bar stay on the thumbnail. Saved marker stays top-left.
 
 ### Player (note, Preview, pinned)
-*As built. Our controls replace the platform's (Isaiah, 2026-11-27); a note can opt back with
-`ytfree_controls: built-in`.*
+*As built. Our controls replace the platform's (Isaiah, 2026-11-27), with the tools on the
+picture's top row, YouTube's way (Isaiah, 2026-12-06). The per-note spike switches are gone.*
 - **On the picture, after a tap:** a dark scrim with solid white Back 10, Play, Forward 10, Play at
   the exact centre, and the seek row (time, bar, time) along the foot. A tap that is not on a control
   hides them; while playing they fade after 3 s. Hidden while YouTube's player has the picture.
@@ -52,13 +52,16 @@ variables, so it works in light, dark and community themes.
 - **Gestures on the picture:** double-tap the left or right third to skip 10 s (each further tap
   adds 10 s); press and hold for 2x while held; swipe up for full screen; swipe down to leave full
   screen, or for Picture-in-Picture. The note below scrolls as before.
-- **Bar:** seven equal cells, PiP, Fullscreen, HD | speed | Collapse, Share, Options. The speed is
-  the same width as the rest and closes up its letters at 1.25x, so nothing moves.
+- **Top row (with the transport):** Collapse on the left; speed, HD, PiP, Share and Options on the
+  right. The speed pill shows its whole value ("1.25×"). Fullscreen ends the seek row.
+- **Collapse:** the picture and its top row fold away and a full-width **Show video** row takes
+  their place; tapping it brings the picture back. The keyboard's own collapse does not show it.
 - **Strip:** Hub, Notes, Description, Transcript, icon over label. Transcript jumps to the moment
   being spoken and follows along until you scroll (it lights while following); "This moment" is gone.
-- Bar, strip and channel row are one grey block, edge to edge.
-- Spike, awaiting a pick: `ytfree_layout: top` puts the tools on the picture's top row (YouTube's
-  layout); the bar then shows only while YouTube's player is up, holding the way back.
+- **Way back from HD (YouTube's player):** while it is up, the strip's Hub slot reads **Our
+  player**. The strip sits under the picture, so YouTube's player can never cover it. A player with
+  no strip shows the HD button under the picture instead.
+- Strip and channel row are one grey block, edge to edge.
 
 ### Preview
 - Phone sheet: player on top, then the whole title and facts, then Watch / Save / Remove as three
@@ -100,9 +103,11 @@ variables, so it works in light, dark and community themes.
 3. Drag the seek bar: the picture follows. Let go far away: "Back to …" appears; tap it to return.
 4. Double-tap the right third: +10s, more taps add 10s. Left third goes back. Press and hold: 2x
    badge, normal speed on release. Swipe up: full screen. Swipe down: out of full screen; again: PiP.
-5. Bar: PiP, Fullscreen, HD | speed | Collapse, Share, Options. Step speed through 1x, 1.25x, 1.75x,
-   2x: nothing moves. Strip: Hub, Notes, Description, Transcript, no label cut off.
+5. Top row: Collapse left; speed, HD, PiP, Share, Options right. Set 1.25x: the whole value shows.
+   Strip: Hub, Notes, Description, Transcript, no label cut off. Collapse: a "Show video" row
+   replaces the picture; tap it and the picture is back, still playing.
 6. Transcript: jumps to the current paragraph and follows; scroll the note and following stops.
-7. HD: YouTube's player takes the picture; the HD button under it brings ours back.
+7. HD: YouTube's player takes the picture and Hub in the strip becomes "Our player"; tap it to come
+   back to ours.
 8. Desktop Preview: video right, whole title, actions and tabs on the left; tabs switch.
 9. Light and dark: the picture area stays dark; everything else follows the theme.

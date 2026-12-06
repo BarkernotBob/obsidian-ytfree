@@ -19,7 +19,6 @@ const mount = async (host: HTMLElement, _id: string, _meta?: unknown, close?: ()
   media.createDiv({ cls: "ytfree-status" });
   const player = new YtFreePlayer(wrapper, provider, () => {}, undefined, {
     mediaHost: media,
-    topRow: false,
     ownTransport: true,
     dragSeek: true,
     panelAnchored: true,

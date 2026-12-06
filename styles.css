@@ -5198,8 +5198,8 @@ body.ytfree-immersive-open .ytfree-preview-close {
 }
 
 /*
- * SPIKE: YouTube's layout (`ytfree_layout: top`). The tools ride on the top of
- * the picture and come and go with the transport; Fullscreen ends the seek row.
+ * YouTube's layout (Isaiah, 2026-12-06). The tools ride on the top of the
+ * picture and come and go with the transport; Fullscreen ends the seek row.
  */
 .ytfree-transport-top {
   position: absolute;
@@ -5231,13 +5231,23 @@ body.ytfree-immersive-open .ytfree-preview-close {
   --icon-size: 22px;
 }
 
-.ytfree-transport-top select.ytfree-speed {
-  width: 52px;
+/* Obsidian's select keeps 12px + 30px of padding and its arrow image for a
+   dropdown; at 52px that left no room for "1.25×" (Isaiah, 2026-12-06). */
+.ytfree-transport-top select.ytfree-speed,
+.ytfree-transport-top select.ytfree-speed:hover {
+  width: 56px;
   height: 32px;
   margin: 0;
+  padding: 0 4px;
+  border: none;
   border-radius: 999px;
   background-color: rgba(0, 0, 0, 0.35);
+  background-image: none;
+  box-shadow: none;
   color: #fff;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
   text-align: center;
   text-align-last: center;
 }
@@ -5263,46 +5273,16 @@ body.ytfree-immersive-open .ytfree-preview-close {
   touch-action: none;
 }
 
-/* Top-row spike: the bar under the picture only appears while YouTube's
-   player is up, holding the way back to ours. */
-.ytfree-layout-top .ytfree-controls > .ytfree-btn-youtube {
+/* The bar under the picture holds only the real HD toggle. With a strip, the
+   strip's "Our player" is the way back and the toggle never shows; without
+   one (no note sections), the toggle shows only while YouTube's player is up. */
+.ytfree-strip-back .ytfree-controls > .ytfree-btn-youtube,
+.ytfree-layout-top:not(.is-youtube) .ytfree-controls > .ytfree-btn-youtube {
   display: none;
 }
 
-/* SPIKE (2026-12-02), two ways back from YouTube's player in the top-row
-   layout. "chip": a small "Our player" chip on the picture's top-right corner,
-   over YouTube's player. "strip": the strip's Hub slot becomes "Our player"
-   while YouTube's player is up. Both only appear while it is. */
-.ytfree-yt-back {
-  display: none;
-}
-
-.ytfree-layout-top.is-youtube .ytfree-yt-back {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 6;
-  display: flex;
-}
-
-.ytfree-yt-back button.ytfree-yt-back-btn,
-.ytfree-yt-back button.ytfree-yt-back-btn:hover {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 12px 0 8px;
-  border: none;
-  border-radius: 999px;
-  background-color: rgba(0, 0, 0, 0.7);
-  box-shadow: none;
-  color: #fff;
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-semibold);
-  --icon-size: 16px;
-}
-
-.ytfree-strip .ytfree-strip-ours {
+/* While YouTube's player is up, the strip's Hub slot is "Our player". */
+.ytfree-strip button.ytfree-strip-btn.ytfree-strip-ours {
   display: none;
 }
 
@@ -5310,7 +5290,7 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-.ytfree-strip-back.is-youtube .ytfree-strip button.ytfree-strip-ours {
+.ytfree-strip-back.is-youtube .ytfree-strip button.ytfree-strip-btn.ytfree-strip-ours {
   display: flex;
   color: var(--text-accent);
 }
@@ -5445,4 +5425,37 @@ body.ytfree-immersive-open .ytfree-preview-close {
   width: 40px;
   padding: 0;
   justify-content: center;
+}
+
+/*
+ * Collapsed in the top-row layout, the top row folds away with the picture,
+ * so a full-width "Show video" row stands where the picture was. Not for the
+ * keyboard's collapse, which undoes itself.
+ */
+.ytfree-unfold {
+  display: none;
+}
+
+.ytfree-layout-top.is-collapsed:not(.is-collapsed-keyboard) > button.ytfree-unfold,
+.ytfree-layout-top.is-collapsed:not(.is-collapsed-keyboard) > button.ytfree-unfold:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: var(--background-secondary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  --icon-size: 18px;
+}
+
+.ytfree-unfold-icon {
+  display: flex;
 }
