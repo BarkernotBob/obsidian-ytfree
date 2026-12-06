@@ -123,9 +123,9 @@ const OBSIDIAN = `data:text/javascript,${encodeURIComponent(`
 const HLS = `data:text/javascript,${encodeURIComponent(`
   export default class Hls {
     static isSupported() { return true; }
-    static Events = { MANIFEST_PARSED: "m", LEVEL_SWITCHED: "l", ERROR: "e", FRAG_LOADED: "f", LEVEL_LOADED: "ll" };
+    static Events = { MANIFEST_PARSED: "m", LEVEL_SWITCHED: "l", ERROR: "e", FRAG_LOADED: "f", LEVEL_LOADED: "ll", FRAG_BUFFERED: "fb" };
     static ErrorTypes = { NETWORK_ERROR: "n", MEDIA_ERROR: "me" };
-    constructor() { globalThis.__ytfreeHls = (globalThis.__ytfreeHls ?? 0) + 1; this.levels = []; this.autoLevelEnabled = true; }
+    constructor(config) { globalThis.__ytfreeHls = (globalThis.__ytfreeHls ?? 0) + 1; (globalThis.__ytfreeHlsConfigs ??= []).push(config); this.levels = []; this.autoLevelEnabled = true; }
     on() {} once() {} off() {} loadSource() {} attachMedia() {} detachMedia() {} destroy() {}
     startLoad() {} stopLoad() {} recoverMediaError() {}
   }
@@ -274,6 +274,7 @@ test.afterEach(() => {
   requestUrlSent.length = 0;
   g.__ytfreeMobile = false;
   g.__ytfreeHls = 0;
+  g.__ytfreeHlsConfigs = [];
   botCheck.clear();
 });
 test.after(() => win.happyDOM.abort().then(() => win.close()));
@@ -480,6 +481,34 @@ test("a dead link: yt-dlp once, our own stream twice (one fresh link), then YouT
   assert.equal(player.currentTime, 42);
   report!({ time: 42, duration: 100, playing: true });
   assert.ok(progress.includes(42), "progress is reported from YouTube's player");
+});
+
+test("HD swapped in mid-play loads from where the reader is, not from the start (#150)", async () => {
+  // HD on, Start in HD off: Play starts 360p and looks HD up (#66). The swap
+  // must hand hls.js the position, or it fetches the opening fragment first
+  // (a longer pause) and leans on the browser keeping a pre-metadata seek.
+  let releaseHd = (): void => {};
+  const hdReady = new Promise<void>((resolve) => { releaseHd = resolve; });
+  const provider: StreamProvider = async (mode) => {
+    if (mode === "fast") return { url: "https://example.invalid/360.mp4", isHls: false, mode, expiresAt: Date.now() + 3_600_000, height: 360 };
+    await hdReady;
+    return { url: "https://example.invalid/hd.m3u8", isHls: true, mode, expiresAt: Date.now() + 3_600_000, height: 1080 };
+  };
+  const player = track(mount(provider));
+  await player.load(true);
+  // 360p has metadata (happy-dom never gets any) and was started by a Play
+  // that skips the first-Play HD wait: the lock screen or a media key, which
+  // reach the element directly. A first-Play HD later than the wait swaps the
+  // same way (start-once.test.ts).
+  Object.defineProperty(player.video, "readyState", { value: 1, configurable: true });
+  void player.video.play();
+  // 360p has played a few seconds by the time HD arrives.
+  player.video.currentTime = 4.5;
+  releaseHd();
+  await settle();
+  const configs = (g.__ytfreeHlsConfigs as { startPosition?: number }[] | undefined) ?? [];
+  assert.equal(configs.length, 1, "HD swapped in");
+  assert.equal(configs[0].startPosition, 4.5);
 });
 
 test("which failures go to YouTube's player: all tiers failed, a bot check, a bot-check pause", async () => {

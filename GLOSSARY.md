@@ -490,10 +490,16 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
   is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.
 
+### 2026-12-04 (new-video alerts, Isaiah)
+
+- New-video phone alerts use the **built-in Alerts page** (webhook to ntfy.sh, Format Text), not a
+  24/7 server poller. Accepted limit: alerts only fire when Obsidian is open somewhere and polls.
+- Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
+  several videos or the test open the subscriptions hub.
+
 ### 2026-12-04 (video start blip, #150; [scope](docs/V1-SCOPE-START-ONCE.md))
 
 - **Start once**: with HD wanted, the first Play waits up to 5 s for HD and starts once instead of
   starting 360p and swapping mid-play. HD later than that still swaps in (Claude's call; the wait
   length is open to Isaiah's pick).
-- An hls.js stream attached at a position starts loading there (`startPosition`), which removes
-  the "pop back a few seconds" after a swap.
+- The pop back after a swap is fixed by `startPosition` at the resume point (#152, merged).

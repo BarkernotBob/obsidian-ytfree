@@ -2722,7 +2722,9 @@ export class YtFreePlayer {
     // Where this video was left, if it was left anywhere. `attach` seeks once
     // the media reports metadata, so this costs nothing when it is 0 and does
     // not race a timestamp link tapped a moment later — that seek is registered
-    // afterwards and therefore lands last.
+    // afterwards and therefore lands last. For HLS, hls.js also starts loading
+    // here (#150); a seek before it has buffered enough to start replaces that
+    // start position (its `onMediaSeeking`), so the link still wins.
     this.attach(stream, this.resumeSeconds(), false);
     // Read after the await: a pick made while 360p resolved counts.
     if (this.wantHd) {
@@ -3221,11 +3223,12 @@ export class YtFreePlayer {
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
-        // Where to load first and where to start (#150). Left at -1, hls.js
-        // fetched the opening seconds first and started there whenever the
-        // element dropped the resume seek made before it had metadata, which
-        // on a mid-play swap played the last few seconds again.
-        ...(resumeAt > 0 ? { startPosition: resumeAt } : {}),
+        // Load from where the reader is (GitHub #150). The default (-1) fetches
+        // the opening fragment first and only then the one at `resumeAt`, once
+        // the element's own seek reaches hls.js: a whole extra fragment of
+        // pause in the mid-play HD swap. It also makes hls.js seek there itself
+        // if the browser dropped the pre-metadata seek `resume` makes.
+        startPosition: resumeAt > 0 ? resumeAt : -1,
         // A stitched stream's playlists exist only in memory and its bytes
         // come through `requestUrl`; see `virtual-loader.ts`.
         // A minute ahead at most: this is a stream, and every byte past what
@@ -3250,6 +3253,14 @@ export class YtFreePlayer {
         // Levels are sorted by bitrate, so the last one is the top rung.
         hls.once(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
           if (data.levels.length > 1) hls.startLevel = data.levels.length - 1;
+        });
+      }
+      if (resumeAt > 0) {
+        // The start position is for this start only. hls.js reads it again on
+        // every re-attach (`recoverMediaError`), and at 0:00 it would jump the
+        // reader back to where this source began.
+        hls.once(Hls.Events.FRAG_BUFFERED, () => {
+          hls.config.startPosition = -1;
         });
       }
       hls.loadSource(stream.url);

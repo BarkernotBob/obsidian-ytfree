@@ -215,13 +215,13 @@ test("HD resumes where the video was left: hls.js loads and starts there", async
   assert.equal(made()[0].config.startPosition, 42);
 });
 
-test("HD from the start leaves hls.js its default start", async () => {
+test("HD from the start leaves hls.js its default start (-1)", async () => {
   const { player, hd } = rig(0);
   await loaded(player);
   player.play();
   hd();
   await tick();
-  assert.equal(made()[0].config.startPosition, undefined);
+  assert.equal(made()[0].config.startPosition, -1);
 });
 
 test("HD failing: 360p starts at once, with no swap", async () => {
