@@ -27,8 +27,12 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 4. Alerts tap-through (2026-12-04): ntfy `Click` header opens the video in the plugin
    (`obsidian://ytfree?url=…`) or the hub for several; addendum in docs/V1-SCOPE-NOTIFICATIONS.md.
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
-5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
-6. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+5. Background audio on the phone (docs/V1-SCOPE-SEAMLESS-BACKGROUND.md, branch
+   claude/project-thread-577ph7): paused video keeps the lock screen, fullscreen-lock hardening,
+   background events written to youtube-player-log.txt with Debug log on. Needs Isaiah's iPhone
+   test; audio twin (no stutter) awaits his choice.
+6. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test

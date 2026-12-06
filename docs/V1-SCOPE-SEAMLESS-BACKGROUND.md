@@ -1,0 +1,65 @@
+# V1 scope: seamless background audio on the phone
+
+**Written:** 2026-12-06, from Isaiah's report:
+
+1. Leaving the app (home screen, another app, lock) keeps playing, but with a short stutter.
+   Wanted: no gap at all.
+2. Fullscreen, then lock: the video pauses and needs Play. It used to keep playing (PR #123).
+3. Paused, then later Play on the headphones or the lock screen should resume this video, like a
+   podcast app, if it was the last thing paused, even with the phone locked.
+
+## What iOS allows (and what it does not)
+
+- iOS pauses a `<video>` element with sound when Obsidian leaves the foreground (WebKit's
+  background restriction for video-with-audio). The plugin cannot stop that pause. Today the
+  plugin presses Play again right after it (#30), and the gap between the two is the stutter.
+- An `<audio>` element is not paused (WebKit has no background restriction for audio-only
+  elements; our silent hold already plays while hidden). So a gap-free switch needs the sound to
+  already be coming from an `<audio>` element at the moment the app hides. See part 3.
+- A native app keeps its Now Playing slot forever. A web page keeps it only while it has an
+  audio session, so a paused video holds the slot with a silent loop, capped at one hour.
+
+## Part 1: paused stays on the lock screen (feasible)
+
+- Today the silent hold starts only for a pause made while the app is hidden (lock screen or
+  AirPods). New: the app going to the background with the video **paused** (not ended) also
+  starts the hold, if this video was the last one played (it owns the lock-screen tile).
+- Play from the headphones, the lock screen or Control Centre resumes it. Coming back to the app
+  stops the hold. Another app taking over the tile ends it as usual. Cap stays one hour.
+- Cost: a silent loop playing while held (small battery use).
+
+## Part 2: fullscreen then lock keeps playing (regression)
+
+- Cause not proven from code; the debug log never recorded these events (they went to the console
+  only, which the phone does not keep). Changes:
+  1. With **Debug log** on, every `keep playing`, `background hold` and `fullscreen` line also goes
+     to `youtube-player-log.txt`, so the next failure shows what iOS did and when.
+  2. Fullscreen counts as fullscreen through every API (`webkitDisplayingFullscreen`, presentation
+     mode, `document.fullscreenElement`, `webkitFullscreenElement`).
+  3. A pause that lands up to 4 s after the app hides (was 1 s) is still treated as the phone's,
+     when the video was fullscreen at the moment it hid. The lock pause can arrive late.
+  4. If the resume after leaving fullscreen is refused, one more try 1 s later.
+
+## Part 3: no stutter (pending Isaiah's choice)
+
+- "Audio twin": on the phone, while a video plays, a hidden `<audio>` element plays the same
+  video's 360p stream, muted and kept in sync. When the app hides, the twin is unmuted and the
+  video muted in the same instant, so iOS's pause of the video makes no sound. Back in the app, the
+  video jumps to the twin's time, unmutes, and the twin is muted.
+- Cost: the 360p stream downloads a second time while playing on the phone (about 0.3 GB per hour).
+- Without it, the gap stays (the resume is already immediate).
+
+## Unchanged
+
+Desktop, YouTube's player (its own frame), reader pauses (they stay paused), the one-hour cap.
+
+## Test on the phone (vault build)
+
+Before: Settings, YouTube for You, Advanced, turn on Debug log.
+
+1. Play a video inline. Swipe home. Expect: keeps playing (part 3 decides the gap).
+2. Play, tap Fullscreen, lock the phone. Expect: keeps playing, no Play needed.
+3. Play, tap Pause in the app, swipe home, lock. Wait 2 minutes. Press Play on the headphones.
+   Expect: this video resumes where it was.
+4. Same as 3, but pause from the lock screen. Expect: the same.
+5. Play to the end, lock. Expect: nothing held, the tile does not resume it.

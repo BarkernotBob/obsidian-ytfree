@@ -23,6 +23,14 @@ export const SYSTEM_PAUSE_WINDOW_MS = 1000;
  */
 export const READER_PAUSE_MARK_MS = 400;
 
+/**
+ * How late the lock's pause may land after the app hid, when the video was
+ * fullscreen at that moment (Isaiah, 2026-12-06: fullscreen, lock, paused).
+ * iOS suspends a locked app in steps, and the fullscreen player's pause can
+ * come seconds after the page went hidden. Only ever later, never earlier.
+ */
+export const LATE_LOCK_PAUSE_MS = 4000;
+
 export interface PauseFacts {
   /** When the `pause` event fired. 0 when there is no pause to judge. */
   pauseAt: number;
@@ -34,6 +42,8 @@ export interface PauseFacts {
   causeAt: number;
   /** The video had reached its end. iOS fires `pause` there too. */
   ended: boolean;
+  /** How long after the cause a pause still counts. Default `SYSTEM_PAUSE_WINDOW_MS`. */
+  lateMs?: number;
 }
 
 /** Should the player press Play again for the reader? */
@@ -41,7 +51,8 @@ export function shouldResumeSystemPause(facts: PauseFacts): boolean {
   const { pauseAt, readerPauseAt, pausedByTyping, causeAt, ended } = facts;
   if (ended || pausedByTyping) return false;
   if (pauseAt <= 0 || causeAt <= 0) return false;
-  if (Math.abs(pauseAt - causeAt) > SYSTEM_PAUSE_WINDOW_MS) return false;
+  const late = Math.max(SYSTEM_PAUSE_WINDOW_MS, facts.lateMs ?? 0);
+  if (pauseAt - causeAt > late || causeAt - pauseAt > SYSTEM_PAUSE_WINDOW_MS) return false;
   const readerAsked = readerPauseAt > 0 && pauseAt - readerPauseAt >= 0 && pauseAt - readerPauseAt <= READER_PAUSE_MARK_MS;
   return !readerAsked;
 }

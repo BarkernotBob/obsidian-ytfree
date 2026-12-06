@@ -18,7 +18,7 @@ import { fullscreenPress } from "./fullscreen.ts";
 import { dropOnJump, VIRTUAL_FRAG_POLICY, virtualLoader } from "./virtual-loader.ts";
 import { badgeText, bufferedAhead, HD_WAIT_MS, hdStartPhase, rungPhase, within } from "./hd-status.ts";
 import type { HdState } from "./hd-status.ts";
-import { shouldLeaveFullscreenForBackground, shouldResumeSystemPause } from "./keep-playing.ts";
+import { LATE_LOCK_PAUSE_MS, shouldLeaveFullscreenForBackground, shouldResumeSystemPause } from "./keep-playing.ts";
 import { KEEPALIVE_MAX_MS, silentWav } from "./silent-audio.ts";
 
 export type { StreamProvider };
@@ -340,6 +340,8 @@ let nowPlayingOwner: object | null = null;
 let silence: HTMLAudioElement | null = null;
 let silencePrimed = false;
 let silenceStopTimer: number | null = null;
+/** The player (its `nowPlayingKey`) the silence is playing for, so another player's return leaves it alone. */
+let silenceFor: object | null = null;
 
 function silenceElement(): HTMLAudioElement {
   if (silence) return silence;
@@ -364,8 +366,12 @@ function silencePlaying(): boolean {
   return Boolean(silence && !silence.paused);
 }
 
-function startSilence(debug?: (message: string, extra?: unknown) => void): void {
-  if (!silencePrimed || !silence) return;
+function startSilence(for_: object, debug?: (message: string, extra?: unknown) => void): void {
+  if (!silencePrimed || !silence) {
+    debug?.("background hold: silence not unlocked by a tap yet");
+    return;
+  }
+  silenceFor = for_;
   const el = silence;
   void el.play().then(
     () => debug?.("background hold: silence playing"),
@@ -376,6 +382,7 @@ function startSilence(debug?: (message: string, extra?: unknown) => void): void 
 }
 
 function stopSilence(): void {
+  silenceFor = null;
   if (silenceStopTimer !== null) {
     window.clearTimeout(silenceStopTimer);
     silenceStopTimer = null;
@@ -1973,6 +1980,14 @@ export class YtFreePlayer {
     // went to the background (Isaiah, 2026-11-25); see `leaveFullscreenForBackground`.
     let leavingForBackground = false;
     let leaveTimer: number | null = null;
+    // Fullscreen (any kind) when the app hid: the lock's pause may come late
+    // (`LATE_LOCK_PAUSE_MS`), and a refused resume gets one more try.
+    let fullscreenAtHide = false;
+    let retried = false;
+    // A pause in the app starts the hold a moment later; see `wantsHold`.
+    let holdTimer: number | null = null;
+    const lateMs = (cause: "background" | "fullscreen"): number =>
+      cause === "background" && fullscreenAtHide ? LATE_LOCK_PAUSE_MS : 0;
 
     const consider = (cause: "background" | "fullscreen", causeAt: number): void => {
       if (this.destroyed || this.lastPauseAnswered || !this.video.paused) return;
@@ -1982,6 +1997,7 @@ export class YtFreePlayer {
         pausedByTyping: this.pausedByTyping,
         causeAt,
         ended: this.video.ended,
+        lateMs: lateMs(cause),
       });
       if (!resume) return;
       // One answer per pause, so the phone and this never take turns.
@@ -1999,12 +2015,37 @@ export class YtFreePlayer {
           // Refused: leave things as the background guard would have had them.
           this.pausedWhileHidden = claimedByGuard;
           this.options.debug?.(`keep playing: ${cause} resume refused`, String(err));
+          if (cause === "background" && activeDocument.hidden && !retried) {
+            // Once more, a second later: right after fullscreen closes, the
+            // player can still be settling when the first try lands.
+            retried = true;
+            const pauseAt = this.lastPauseAt;
+            window.setTimeout(() => {
+              if (this.destroyed || !this.video.paused || this.lastPauseAt !== pauseAt) return;
+              if (this.readerPauseAt > pauseAt) return;
+              this.options.debug?.("keep playing: trying the resume again");
+              this.video.play().then(
+                () => this.options.debug?.("keep playing: second resume played"),
+                (again: unknown) => {
+                  this.options.debug?.("keep playing: second resume refused", String(again));
+                  if (activeDocument.hidden) this.holdBackgroundSession();
+                },
+              );
+            }, 1000);
+            return;
+          }
+          // Not playing, but the lock screen's Play can still pick it up.
+          if (activeDocument.hidden) this.holdBackgroundSession();
         },
       );
     };
 
+    const doc = activeDocument as Document & { webkitFullscreenElement?: Element | null };
     const nativeFullscreen = (): boolean =>
-      Boolean(el.webkitDisplayingFullscreen) || el.webkitPresentationMode === "fullscreen";
+      Boolean(el.webkitDisplayingFullscreen) ||
+      el.webkitPresentationMode === "fullscreen" ||
+      doc.fullscreenElement === this.video ||
+      doc.webkitFullscreenElement === this.video;
 
     // Inline, a video keeps playing behind the lock screen; in the phone's own
     // fullscreen player iOS pauses it and our `play()` does not stick. So go
@@ -2020,6 +2061,7 @@ export class YtFreePlayer {
           pausedByTyping: this.pausedByTyping,
           causeAt: hiddenAt,
           ended: this.video.ended,
+          lateMs: lateMs("background"),
         });
       const leave = shouldLeaveFullscreenForBackground({
         nativeFullscreen: nativeFullscreen(),
@@ -2032,7 +2074,8 @@ export class YtFreePlayer {
         paused: this.video.paused,
       });
       try {
-        if (typeof el.webkitExitFullscreen === "function") el.webkitExitFullscreen();
+        if (doc.fullscreenElement === this.video) void doc.exitFullscreen().catch(() => undefined);
+        else if (typeof el.webkitExitFullscreen === "function") el.webkitExitFullscreen();
         else el.webkitSetPresentationMode?.("inline");
       } catch (err) {
         this.options.debug?.("keep playing: leaving fullscreen refused", String(err));
@@ -2070,6 +2113,16 @@ export class YtFreePlayer {
     this.video.addEventListener("pause", () => {
       this.lastPauseAt = Date.now();
       this.lastPauseAnswered = false;
+      if (activeDocument.hidden || this.lastPauseAt - hiddenAt < 5000) {
+        this.options.debug?.("keep playing: pause", {
+          hidden: activeDocument.hidden,
+          sinceHide: hiddenAt ? this.lastPauseAt - hiddenAt : -1,
+          fullscreen: nativeFullscreen(),
+          fullscreenAtHide,
+          reader: this.lastPauseAt - this.readerPauseAt <= 400,
+          ended: this.video.ended,
+        });
+      }
       // Paused while hidden and still in fullscreen: leave it, and the resume
       // happens once it has closed.
       if (document.hidden && leaveFullscreenForBackground()) return;
@@ -2078,29 +2131,72 @@ export class YtFreePlayer {
       // Still paused after all that, and in the background: the reader paused
       // from the lock screen or their AirPods. Keep the session for their Play.
       if (document.hidden && !this.lastPauseAnswered && !this.video.ended) this.holdBackgroundSession();
+      // Paused in the app: start the hold now, while iOS still lets the app
+      // start audio, so leaving afterwards keeps this video on the lock
+      // screen (Isaiah, 2026-12-06). Not at once: a fullscreen exit's pause
+      // is resumed within a moment, and that one needs no hold.
+      if (!activeDocument.hidden && Platform.isMobile) {
+        if (holdTimer !== null) window.clearTimeout(holdTimer);
+        holdTimer = window.setTimeout(() => {
+          holdTimer = null;
+          if (!this.wantsHold() || this.lastPauseAnswered || this.pausedByTyping) return;
+          this.options.debug?.("background hold: paused in the app, holding the session");
+          startSilence(this.nowPlayingKey, this.options.debug);
+          if (navigator.mediaSession) navigator.mediaSession.playbackState = "paused";
+        }, 1500);
+      }
     });
     this.video.addEventListener("play", () => {
       this.heldInBackground = false;
+      if (holdTimer !== null) {
+        window.clearTimeout(holdTimer);
+        holdTimer = null;
+      }
       if (silencePlaying()) stopSilence();
+    });
+    this.video.addEventListener("ended", () => {
+      this.heldInBackground = false;
+      if (silenceFor === this.nowPlayingKey) stopSilence();
     });
 
     this.onKeepPlayingVisibility = () => {
       if (!document.hidden) {
-        // Back in the app: it is awake on its own, so the hold has no job.
-        if (silencePlaying()) stopSilence();
+        // Back in the app: it is awake on its own. The hold stays only for a
+        // paused video that is still the lock screen's, so leaving again
+        // keeps it there; it is already playing, and iOS may refuse to start
+        // it again from the background.
+        fullscreenAtHide = false;
+        if (silencePlaying() && !this.wantsHold() && (silenceFor === null || silenceFor === this.nowPlayingKey)) {
+          stopSilence();
+        }
         return;
       }
       hiddenAt = Date.now();
+      retried = false;
+      fullscreenAtHide = nativeFullscreen() || this.immersive;
+      this.options.debug?.("keep playing: app hidden", {
+        paused: this.video.paused,
+        ended: this.video.ended,
+        fullscreen: nativeFullscreen(),
+        immersive: this.immersive,
+        readyState: this.video.readyState,
+        hls: this.hls ? "hls.js" : this.nativeHls ? "native" : "file",
+        owner: nowPlayingOwner === this.nowPlayingKey,
+        silence: silencePlaying(),
+      });
       // YouTube's player was playing: its video is in another frame we can't
       // touch, so all we can do is keep the app's audio session open while
       // the hosted page resumes it (GitHub #25, a test; see youtube-player-log.txt).
       if (this.ytEmbed && this.ytLast?.playing && Platform.isMobile) {
         this.options.debug?.("youtube player: app hidden while playing, holding the session");
-        startSilence(this.options.debug);
+        startSilence(this.nowPlayingKey, this.options.debug);
         return;
       }
       if (leaveFullscreenForBackground()) return;
       consider("background", hiddenAt);
+      // Already paused when the app left (the reader paused in the app): keep
+      // the session, so the headphones' Play resumes this video.
+      if (this.wantsHold() && !this.lastPauseAnswered) this.holdBackgroundSession();
     };
     document.addEventListener("visibilitychange", this.onKeepPlayingVisibility);
 
@@ -2142,10 +2238,31 @@ export class YtFreePlayer {
   private holdBackgroundSession(): void {
     if (!Platform.isMobile || nowPlayingOwner !== this.nowPlayingKey) return;
     this.heldInBackground = true;
-    this.options.debug?.("background hold: paused while hidden, holding the session");
-    startSilence(this.options.debug);
+    this.options.debug?.("background hold: paused while hidden, holding the session", {
+      alreadyPlaying: silencePlaying(),
+    });
+    // Already playing for this video (started when it was paused in the app):
+    // a second `play()` from the background is the one iOS may refuse.
+    if (!(silencePlaying() && silenceFor === this.nowPlayingKey)) startSilence(this.nowPlayingKey, this.options.debug);
     // The silent element may have taken the tile's state; say what is true.
     if (navigator.mediaSession) navigator.mediaSession.playbackState = "paused";
+  }
+
+  /**
+   * Should the silent hold keep this video on the lock screen? On a phone, for
+   * the video that played last (it owns the tile), paused and not finished,
+   * and not while YouTube's own player stands in for ours.
+   */
+  private wantsHold(): boolean {
+    return (
+      Platform.isMobile &&
+      !this.destroyed &&
+      nowPlayingOwner === this.nowPlayingKey &&
+      !this.ytEmbed &&
+      this.video.paused &&
+      !this.video.ended &&
+      this.video.readyState > 0
+    );
   }
 
   /**
