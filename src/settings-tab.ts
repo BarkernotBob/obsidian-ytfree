@@ -259,6 +259,15 @@ export class YtFreeSettingTab extends PluginSettingTab {
         "Wait for HD",
         "Hold the video until HD is ready, up to 15 seconds, so it never starts blurry. Only applies while HD video is on.",
       ),
+      ...(desktopApp
+        ? []
+        : [
+            this.toggle(
+              "seamlessBackgroundAudio",
+              "Gap-free background audio",
+              "No stutter when you leave Obsidian or lock the phone: the sound plays from a separate audio stream. Downloads the 360p stream a second time while playing (about 0.3 GB an hour). Takes effect on the next video you open.",
+            ),
+          ]),
     ];
   }
 

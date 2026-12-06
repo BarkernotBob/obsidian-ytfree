@@ -26,6 +26,12 @@ export interface YtFreeSettings {
   phoneHighQuality: boolean;
   /** Hold playback until HD is ready, and start it on the top rung. */
   startInHd: boolean;
+  /**
+   * Phone: the sound plays from a hidden audio player beside the muted video,
+   * so leaving the app or locking has no gap (`src/audio-twin.ts`). Off by
+   * default: it downloads the 360p stream a second time while playing.
+   */
+  seamlessBackgroundAudio: boolean;
   timestampFormat: string;
   autoStampNewLine: boolean;
   lookbackSeconds: number;
@@ -147,6 +153,7 @@ export const DEFAULT_SETTINGS: YtFreeSettings = {
   upgradeToHighQuality: true,
   phoneHighQuality: false,
   startInHd: false,
+  seamlessBackgroundAudio: false,
   timestampFormat: "[{ts}]({link}) ",
   autoStampNewLine: true,
   lookbackSeconds: 5,

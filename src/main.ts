@@ -120,6 +120,7 @@ import { needsYouTubePlayer, YtFreePlayer } from "./player";
 import { AllTiersFailedError, TierFailures } from "./tier-failures";
 import type { NowPlaying } from "./player";
 import { showThumbnail, thumbnailCandidates } from "./thumbnail";
+import { logLine } from "./youtube-player.ts";
 import {
   extractVideoId,
   StreamCache,
@@ -142,6 +143,9 @@ export const LOCAL_MEDIA_KEY = "local_media";
  * is never as still as a mouse, so zero tolerance would make every timestamp
  * link a coin flip; anything past this is a scroll or a text selection.
  */
+/** Debug lines about leaving the app or fullscreen also go to the log file (see `debug`). */
+const BACKGROUND_LOG = /^(keep playing|background hold|fullscreen)/;
+
 const TAP_SLOP_PX = 10;
 
 /** How long a Smart Speed setting has to settle before a producer re-runs. */
@@ -1212,6 +1216,21 @@ export default class YtFreePlugin extends Plugin {
 
     // What this session has asked YouTube for (GitHub #36), so a flag can be
     // traced to a number rather than a guess.
+    // Background-audio test (2026-12-06): does an <audio> element play
+    // through leaving the app without the video's hiccup?
+    this.addCommand({
+      id: "test-audio-only",
+      name: "Test background audio (audio only)",
+      checkCallback: (checking) =>
+        this.developerCommand(checking, () => {
+          const entry = this.watchingEntry();
+          new Notice(
+            `YouTube for You: ${entry ? entry.player.toggleAudioOnlyTest() : "play a video first, then run this."}`,
+            8000,
+          );
+        }),
+    });
+
     this.addCommand({
       id: "show-youtube-requests",
       name: "Show YouTube requests this session",
@@ -3768,6 +3787,8 @@ export default class YtFreePlugin extends Plugin {
         // builds its own `.ytfree-stage` around the video, which is what the
         // line needs to be able to sit on the picture's bottom edge.
         mediaHost: mobile ? media : undefined,
+        // Gap-free background audio (src/audio-twin.ts), a phone setting.
+        audioTwin: mobile && this.settings.seamlessBackgroundAudio,
         // Phones only. A desktop has a mouse on the native scrubber and no host
         // gesture to take the movement away in the first place.
         dragSeek: mobile,
@@ -4867,6 +4888,10 @@ export default class YtFreePlugin extends Plugin {
    */
   youtubeLog(line: string): void {
     this.debug(`youtube player: ${line}`);
+    this.appendPlayerLog(line);
+  }
+
+  private appendPlayerLog(line: string): void {
     const path = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/ytfree`}/youtube-player-log.txt`;
     const adapter = this.app.vault.adapter;
     this.youtubeLogWrites = this.youtubeLogWrites
@@ -4901,6 +4926,12 @@ export default class YtFreePlugin extends Plugin {
     if (!this.settings.debugLogs) return;
     if (extra === undefined) console.debug(`YouTube for You [debug]: ${message}`);
     else console.debug(`YouTube for You [debug]: ${message}`, extra);
+    // What happens while the phone is locked can only be read afterwards, and
+    // the phone keeps no console: these go to the file as well.
+    if (BACKGROUND_LOG.test(message)) {
+      const data = extra && typeof extra === "object" ? (extra as Record<string, unknown>) : extra === undefined ? {} : { detail: extra };
+      this.appendPlayerLog(logLine(new Date(), "plugin", message, data));
+    }
   }
 
   /**

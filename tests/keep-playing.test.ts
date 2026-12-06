@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  LATE_LOCK_PAUSE_MS,
   shouldLeaveFullscreenForBackground,
   shouldResumeSystemPause,
   SYSTEM_PAUSE_WINDOW_MS,
@@ -60,4 +61,15 @@ test("a video the reader paused stays in fullscreen", () => {
 
 test("not in the phone's fullscreen: nothing to leave", () => {
   assert.equal(shouldLeaveFullscreenForBackground({ ...fs, nativeFullscreen: false }), false);
+});
+
+test("a late lock pause counts only with the fullscreen window, and only after the cause", () => {
+  const facts = { pauseAt: 13_000, readerPauseAt: 0, pausedByTyping: false, causeAt: 10_000, ended: false };
+  assert.equal(shouldResumeSystemPause(facts), false);
+  assert.equal(shouldResumeSystemPause({ ...facts, lateMs: LATE_LOCK_PAUSE_MS }), true);
+  assert.equal(shouldResumeSystemPause({ ...facts, pauseAt: 10_000 + LATE_LOCK_PAUSE_MS + 1, lateMs: LATE_LOCK_PAUSE_MS }), false);
+  // Earlier than the cause: still the ordinary one-second window.
+  assert.equal(shouldResumeSystemPause({ ...facts, pauseAt: 8_500, lateMs: LATE_LOCK_PAUSE_MS }), false);
+  // The reader's own pause stays theirs, however late.
+  assert.equal(shouldResumeSystemPause({ ...facts, readerPauseAt: 12_900, lateMs: LATE_LOCK_PAUSE_MS }), false);
 });

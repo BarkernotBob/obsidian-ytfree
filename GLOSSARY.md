@@ -496,3 +496,11 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   24/7 server poller. Accepted limit: alerts only fire when Obsidian is open somewhere and polls.
 - Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
   several videos or the test open the subscriptions hub.
+
+### 2026-12-06 (background audio on the phone, Isaiah)
+
+- Paused video: the lock-screen card must be **accurate** (shows paused, clock still). Isaiah chose
+  this over headphone resume much later, so no silent loop plays for a paused video.
+- Fullscreen then lock must keep playing (regression of #123).
+- The short stutter on leaving the app happens with no pause event (inside iOS's video pipeline);
+  an audio-only test decides whether the "audio twin" is worth building.
