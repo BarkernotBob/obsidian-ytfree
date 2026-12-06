@@ -15,21 +15,28 @@ device's write across. iCloud takes seconds to minutes and sometimes drops a
 write (see the hub-sync notes), so when both devices poll inside that window the
 same video is sent twice. A shared synced file cannot close this; only one sender can.
 
-**Fix: one device sends.**
+**Fix: one device sends, picked on the Alerts page.** (Isaiah 2026-12-06: "per
+device is good", and it must be a real setting every user can use.)
 
-- New per-device toggle on the Alerts page: **Send alerts from this device**.
-  Stored in this device's `localStorage` (`ytfree-alert-sender`), not in synced
-  settings, so turning it on for the Mac doesn't turn it on for the phone.
-- Default: **on for desktop, off for phone/tablet.** The existing dedupe stays as
-  a second layer.
-- A device with it off still polls and fills the Inbox as today, and still claims
-  nothing (so the sender announces those videos on its next send).
-- Cost, accepted: if the Mac is closed, no alerts arrive until it opens (same limit
-  as today). Turning the toggle on for the phone is how to change that.
+- New row **Send alerts from**: a line saying who sends ("This device sends the
+  alerts." / "Your Mac sends the alerts. Other devices only fill the Inbox.") and
+  a **Send from this device** button. Pressing it on any device moves the job there.
+- The choice lives in the synced state file (`alertSender: {id, label, at}`), not
+  `data.json`, because that file is the one every device re-reads and merges; the
+  later pick wins. The device id is the existing per-device `ytfree-device-id`.
+- No sender yet: pressing **Send test** picks the device you tested from. A user
+  upgrading with alerts already on gets the first device that polls; a phone
+  defers if a desktop polled last.
+- The sender announces every unannounced Inbox video seen since it was picked,
+  not only what its own poll added, so a video the phone found still gets its alert
+  (from the Mac, on its next check). Quiet videos (first poll, a new channel's
+  backlog) are claimed by whichever device found them, as before.
+- Cost, accepted: if the sender is closed, no alerts arrive until it opens (same
+  limit as today). Moving the sender to the phone is how to change that.
 
 ## Part 2: scheduled digest
 
-**New setting "When to send"** (synced, so every sender follows it):
+**New setting "When to send"** (in the synced state file, like the sender):
 Right away (today's behavior, default) · Every hour · Every 4 hours ·
 Once a day, with an **hour** picker (default 8 AM, the device's local time).
 
@@ -68,7 +75,8 @@ an attachment):**
 
 ## Acceptance (also the manual test)
 
-1. Mac sender on, iPhone off: a new video sends exactly one alert, even with both apps open.
+1. Mac is the sender: a new video sends exactly one alert, even with both apps open.
+   The iPhone's Alerts page says "Your Mac sends the alerts."
 2. Every hour: two new videos within the hour produce one alert at the hour,
    listing both; tapping opens the hub.
 3. Once a day at 8: a video from 7:55 is in the 8:00 digest because step 1 refreshed first.

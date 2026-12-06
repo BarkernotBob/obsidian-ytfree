@@ -1315,6 +1315,12 @@ export default class YtFreePlugin extends Plugin {
    */
   private async maybePoll(): Promise<void> {
     if (botCheck.isPaused()) return;
+    // A scheduled alert digest checks every channel itself before it sends
+    // (docs/V1-SCOPE-ALERT-DIGEST.md), so it stands in for this minute's poll.
+    if (await this.subscriptions.runDigestIfDue()) {
+      this.refreshHub();
+      return;
+    }
     // Every channel once per period (GitHub #66: measured safe, no rounds).
     const gap = Math.max(5, this.settings.subscriptionsPollMinutes) * 60_000;
     if (!pollIsDue(this.subscriptions.state, Date.now(), gap, Platform.isDesktopApp)) return;
