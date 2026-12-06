@@ -496,3 +496,10 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   24/7 server poller. Accepted limit: alerts only fire when Obsidian is open somewhere and polls.
 - Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
   several videos or the test open the subscriptions hub.
+
+### 2026-12-06 (premieres, Isaiah)
+
+- A scheduled premiere shows on its hub card before you open it: badge "Premiere", line
+  "Premieres <day>, <time>" (local time). After it airs the card shows its length and ages from
+  the premiere time. Length is re-asked only after the start time (then hourly while live), inside
+  the existing duration budget. Pre-fix videos stuck with no length get one more ask.
