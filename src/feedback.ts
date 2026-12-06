@@ -13,12 +13,23 @@
 
 export const FEEDBACK_REPO = "https://github.com/BarkernotBob/obsidian-ytfree";
 
+/**
+ * Where Send posts a report for people without a GitHub account: a Google
+ * Apps Script web app the author owns (docs/feedback-relay/), which files the
+ * issue with its own token. Empty, there is no Send button, only GitHub and Copy.
+ */
+export const FEEDBACK_RELAY_URL = "";
+
 export type FeedbackKind = "bug" | "idea" | "other";
 
 export interface KindInfo {
   kind: FeedbackKind;
-  /** The button on the screen. */
+  /** In the copied report: what the person picked. */
   label: string;
+  /** The button on the screen, kept short so the three fit one row on a phone. */
+  short: string;
+  /** Lucide icon on that button. */
+  icon: string;
   /** The issue form in `.github/ISSUE_TEMPLATE/`. */
   template: string;
   /** Title prefix, matching the form's own `title:`. */
@@ -30,14 +41,18 @@ export const FEEDBACK_KINDS: readonly KindInfo[] = [
   {
     kind: "bug",
     label: "Something's broken",
+    short: "Bug",
+    icon: "bug",
     template: "bug-report.yml",
     prefix: "[Bug] ",
     placeholder:
-      "What did you do, what did you expect, and what happened instead? Screenshots can be added on the next page.",
+      "What did you do, what did you expect, and what happened instead?",
   },
   {
     kind: "idea",
     label: "I have an idea",
+    short: "Idea",
+    icon: "lightbulb",
     template: "idea.yml",
     prefix: "[Idea] ",
     placeholder: "What would you like it to do, and when would you use it?",
@@ -45,6 +60,8 @@ export const FEEDBACK_KINDS: readonly KindInfo[] = [
   {
     kind: "other",
     label: "Other feedback",
+    short: "Other",
+    icon: "message-circle",
     template: "feedback.yml",
     prefix: "[Feedback] ",
     placeholder: "Anything you'd like to tell us.",
@@ -179,4 +196,41 @@ export function reportText(kind: FeedbackKind, text: string, info: string[] | nu
   const parts = [`YouTube for You — ${kindInfo(kind).label}`, "", body];
   if (info) parts.push("", "App info:", ...info);
   return parts.join("\n");
+}
+
+// --------------------------------------------------------------- Send (relay)
+
+/** What Send posts. The relay checks every field again; this is the shape. */
+export interface RelayPayload {
+  kind: FeedbackKind;
+  title: string;
+  details: string;
+  appInfo: string;
+}
+
+/** Longest text the relay accepts. GitHub's own body limit is 65,536. */
+export const MAX_RELAY_TEXT = 20000;
+
+export function relayPayload(kind: FeedbackKind, text: string, info: string[] | null): RelayPayload {
+  const details = text.trim().slice(0, MAX_RELAY_TEXT);
+  return { kind, title: issueTitle(kind, details), details, appInfo: info ? info.join("\n") : "" };
+}
+
+export type RelayOutcome = { ok: true; issue: number | null } | { ok: false; reason: string };
+
+/**
+ * The relay's answer, read defensively: it is a web page's text, and a Google
+ * error page or a sign-in page is HTML, not JSON.
+ */
+export function readRelayAnswer(status: number, body: string): RelayOutcome {
+  if (status < 200 || status >= 300) return { ok: false, reason: `the server answered ${status}` };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { ok: false, reason: "the server's answer was not readable" };
+  }
+  const answer = parsed as { ok?: unknown; issue?: unknown; error?: unknown };
+  if (answer.ok === true) return { ok: true, issue: typeof answer.issue === "number" ? answer.issue : null };
+  return { ok: false, reason: typeof answer.error === "string" ? answer.error : "the server refused it" };
 }

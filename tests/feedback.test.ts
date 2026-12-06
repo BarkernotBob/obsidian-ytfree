@@ -83,3 +83,27 @@ test("copy text: kind, text, then app info when on", () => {
     "YouTube for You — Something's broken\n\nx\n\nApp info:\nPlugin: 0.2.3",
   );
 });
+
+test("relay payload: kind, title, text and app info as one string", async () => {
+  const { relayPayload, MAX_RELAY_TEXT } = await import("../src/feedback.ts");
+  assert.deepEqual(relayPayload("bug", "  Frozen\nmore ", ["Plugin: 0.2.3", "Obsidian: 1.13.1"]), {
+    kind: "bug",
+    title: "[Bug] Frozen",
+    details: "Frozen\nmore",
+    appInfo: "Plugin: 0.2.3\nObsidian: 1.13.1",
+  });
+  assert.equal(relayPayload("idea", "x", null).appInfo, "");
+  assert.equal(relayPayload("other", "a".repeat(MAX_RELAY_TEXT + 10), null).details.length, MAX_RELAY_TEXT);
+});
+
+test("relay answer: ok with an issue number, refusals, and non-JSON pages", async () => {
+  const { readRelayAnswer } = await import("../src/feedback.ts");
+  assert.deepEqual(readRelayAnswer(200, '{"ok":true,"issue":160}'), { ok: true, issue: 160 });
+  assert.deepEqual(readRelayAnswer(200, '{"ok":true}'), { ok: true, issue: null });
+  assert.deepEqual(readRelayAnswer(200, '{"ok":false,"error":"too many reports right now"}'), {
+    ok: false,
+    reason: "too many reports right now",
+  });
+  assert.equal(readRelayAnswer(200, "<html>Sign in</html>").ok, false);
+  assert.deepEqual(readRelayAnswer(500, ""), { ok: false, reason: "the server answered 500" });
+});

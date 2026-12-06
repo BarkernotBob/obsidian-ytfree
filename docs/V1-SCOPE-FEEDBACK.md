@@ -106,3 +106,14 @@ too few.
 6. Desktop: steps 1–2 open the default browser.
 7. The grey "what's attached" preview never shows a video title, channel or note
    name.
+
+## Addendum 2026-12-06 (Isaiah, after the first device test)
+
+- **Tidier screen:** the three kinds are one row of icon tiles (Bug / Idea / Other); app info is
+  one card with a switch in its header; buttons are full width.
+- **No GitHub account:** Isaiah asked for a path that doesn't need one ("someone without GitHub
+  will open this then close it immediately"). Built: **Send**, which posts to a Google Apps Script
+  web app Isaiah owns (`docs/feedback-relay/`), which files the issue with a fine-grained token
+  (Issues only, this repo only), capped at 20 an hour. The plugin shows Send only once
+  `FEEDBACK_RELAY_URL` in `src/feedback.ts` is set; until then it is Open on GitHub + Copy.
+  This replaces "Why GitHub and not a backend" above: a relay with no server to run.
