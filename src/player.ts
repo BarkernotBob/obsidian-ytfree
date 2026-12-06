@@ -330,6 +330,9 @@ function hdReason(err: unknown): string {
  */
 let nowPlayingOwner: object | null = null;
 
+/** A pause this soon after the window lost focus is the app leaving, not the reader. */
+const LEAVING_PAUSE_MS = 1000;
+
 /** How long fullscreen gets to finish closing, in the background, before the resume. */
 const FULLSCREEN_SETTLE_MS = 300;
 
@@ -463,6 +466,7 @@ export class YtFreePlayer {
   private lastPauseAnswered = true;
   private fullscreenEndListener: (() => void) | null = null;
   private onKeepPlayingVisibility: (() => void) | null = null;
+  private onKeepPlayingBlur: (() => void) | null = null;
   /** Paused from the lock screen or AirPods and not played since. */
   private heldInBackground = false;
   /** The developer's audio-only test element, while it runs; see `toggleAudioOnlyTest`. */
@@ -1990,6 +1994,11 @@ export class YtFreePlayer {
     // Fullscreen (any kind) when the app hid: the lock's pause may come late
     // (`LATE_LOCK_PAUSE_MS`), and a refused resume gets one more try.
     let fullscreenAtHide = false;
+    // When the window last lost focus: on a phone, the first sign the app is
+    // leaving. iOS pauses the video 0.2-0.35 s before the page hears it is
+    // hidden (Isaiah's log, 2026-12-06), so waiting for `visibilitychange`
+    // is the whole of the stutter.
+    let blurAt = 0;
     let settling = false;
     let retried = false;
     const lateMs = (cause: "background" | "fullscreen"): number =>
@@ -2142,6 +2151,21 @@ export class YtFreePlayer {
           ended: this.video.ended,
         });
       }
+      // Still visible, but the app is on its way out: resume now rather than
+      // when the page hears it is hidden. Inline only; the phone's own
+      // fullscreen player has its own Pause button and its own path.
+      if (!activeDocument.hidden && Platform.isMobile && !nativeFullscreen()) {
+        const sinceBlur = blurAt > 0 ? this.lastPauseAt - blurAt : -1;
+        const leaving = sinceBlur >= 0 && sinceBlur <= LEAVING_PAUSE_MS;
+        this.options.debug?.("keep playing: pause while visible", {
+          sinceBlur,
+          focus: activeDocument.hasFocus(),
+          leaving,
+          reader: this.lastPauseAt - this.readerPauseAt <= 400,
+          ended: this.video.ended,
+        });
+        if (leaving) consider("background", this.lastPauseAt);
+      }
       // Paused while hidden and still in fullscreen: leave it, and the resume
       // happens once it has closed.
       if (document.hidden && leaveFullscreenForBackground()) return;
@@ -2159,6 +2183,12 @@ export class YtFreePlayer {
       this.heldInBackground = false;
       if (silenceFor === this.nowPlayingKey) stopSilence();
     });
+
+    this.onKeepPlayingBlur = () => {
+      blurAt = Date.now();
+      this.options.debug?.("keep playing: window blur", { paused: this.video.paused });
+    };
+    if (Platform.isMobile) activeWindow.addEventListener("blur", this.onKeepPlayingBlur);
 
     this.onKeepPlayingVisibility = () => {
       if (!document.hidden) {
@@ -3716,6 +3746,10 @@ export class YtFreePlayer {
     if (this.onKeepPlayingVisibility) {
       document.removeEventListener("visibilitychange", this.onKeepPlayingVisibility);
       this.onKeepPlayingVisibility = null;
+    }
+    if (this.onKeepPlayingBlur) {
+      activeWindow.removeEventListener("blur", this.onKeepPlayingBlur);
+      this.onKeepPlayingBlur = null;
     }
     if (this.fullscreenEndListener) {
       document.removeEventListener("fullscreenchange", this.fullscreenEndListener);

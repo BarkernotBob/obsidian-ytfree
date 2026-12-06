@@ -89,3 +89,12 @@ Isaiah chose an **accurate card** over resume-much-later. So:
 3. Play a video at 360p (⋯ pop-out, Quality 360p). Open the command palette, run "Test background
    audio (audio only)". Expect a notice and the sound continuing. Swipe home, then lock. Listen:
    is there a hiccup? Come back, run the command again to stop.
+
+## Round 3 (2026-12-06, second log)
+
+The log showed iOS pausing an inline video 194-344 ms **before** the page hears it is hidden, and
+the resume landing 35-90 ms after. That hole is the stutter. Change: a pause on the phone, inline,
+within 1 s of the window losing focus (the earliest sign the app is leaving) is resumed at once.
+Logged as `keep playing: window blur` and `keep playing: pause while visible` so the next log shows
+whether blur arrives before the pause (if it does not, nothing changes). Still not zero: only an
+`<audio>` element can skip the pause, which is what the audio-only test checks.
