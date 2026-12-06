@@ -13,6 +13,19 @@
 
 import { escapeDescription, linkifyTimestamps } from "./description.ts";
 import { mergeNotified } from "./notify.ts";
+import {
+  laterChoice,
+  laterIso,
+  normalizeSchedule,
+  normalizeSender,
+  type AlertSchedule,
+  type AlertSender,
+} from "./alert-digest.ts";
+
+/** `{ key: value }`, or nothing when there is no value, so absent stays absent. */
+function optional<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {
+  return (value === undefined ? {} : { [key]: value }) as { [P in K]?: V };
+}
 import { canonical } from "./synced-file.ts";
 import { historyMatches } from "./history.ts";
 import { DESCRIPTION_HEADING, NOTES_HEADING } from "./sections.ts";
@@ -184,6 +197,15 @@ export interface SubscriptionsState {
    */
   notifiedVideos?: Array<{ id: string; at: string }>;
   /**
+   * The one device that sends alerts, and when to send (alert-digest.ts,
+   * docs/V1-SCOPE-ALERT-DIGEST.md). In the state file, not settings, because
+   * this file is the one every device re-reads and merges; the later choice wins.
+   */
+  alertSender?: AlertSender;
+  alertSchedule?: AlertSchedule;
+  /** When the last scheduled digest went out. The later stamp wins a merge. */
+  lastDigestAt?: string;
+  /**
    * Search results you removed, and channels you hid from search (issue 047).
    * Not the Hidden list and not tombstones for items: nothing here was ever in
    * the hub. See `search-blocklist.ts` for why an undo is an entry too.
@@ -258,6 +280,11 @@ export function normalizeState(raw: unknown): SubscriptionsState {
         Boolean(r) && typeof r.id === "string" && typeof r.at === "string",
     );
   }
+  const sender = normalizeSender(data.alertSender);
+  if (sender) state.alertSender = sender;
+  const schedule = normalizeSchedule(data.alertSchedule);
+  if (schedule) state.alertSchedule = schedule;
+  if (typeof data.lastDigestAt === "string") state.lastDigestAt = data.lastDigestAt;
   state.searchRemovedVideos = normalizeBlockList(data.searchRemovedVideos);
   state.searchHiddenChannels = normalizeBlockList(data.searchHiddenChannels);
   state.ageRestricted = normalizeBlockList(data.ageRestricted);
@@ -645,6 +672,9 @@ export function mergeStates(
     // you have already been told about is still a video you have already been
     // told about.
     notifiedVideos: mergeNotified(mine.notifiedVideos ?? [], theirs.notifiedVideos ?? []),
+    ...optional("alertSender", laterChoice(mine.alertSender, theirs.alertSender, (x) => x.id)),
+    ...optional("alertSchedule", laterChoice(mine.alertSchedule, theirs.alertSchedule)),
+    ...optional("lastDigestAt", laterIso(mine.lastDigestAt, theirs.lastDigestAt)),
     // Sorted before the cap, so both devices keep the same newest ones.
     deletedVideos: [...deletions]
       .filter(([id]) => !live.has(id))

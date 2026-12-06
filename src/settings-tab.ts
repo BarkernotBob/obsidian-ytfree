@@ -13,7 +13,9 @@
  */
 
 import { Modal, Notice, Platform, PluginSettingTab, Setting } from "obsidian";
-import type { App, SettingDefinition, SettingDefinitionItem } from "obsidian";
+import type { App, ButtonComponent, SettingDefinition, SettingDefinitionItem } from "obsidian";
+import { ALERT_EVERY, describeSender, isAlertEvery, type AlertEvery } from "./alert-digest.ts";
+import { deviceId } from "./history-store.ts";
 import { markDestructive } from "./destructive.ts";
 import { HANDOFF_BOOKMARKLET } from "./handoff.ts";
 import { ImportSubscriptionsModal, SearchBlocklistModal, exportOpmlWithNotice } from "./hub.ts";
@@ -566,7 +568,7 @@ export class YtFreeSettingTab extends PluginSettingTab {
       this.toggle(
         "notificationsEnabled",
         "Send alerts",
-        "Get a notification when new videos arrive in the hub: one per check, never one per video.",
+        "Get a notification when new videos arrive in the hub: one per check or per scheduled send, never one per video.",
         report,
       ),
       {
@@ -604,6 +606,53 @@ export class YtFreeSettingTab extends PluginSettingTab {
                 await plugin.saveSettings();
               }),
           ),
+      },
+      {
+        name: "Send alerts from",
+        desc: "Only one device sends, so you never get the same alert twice. The others still fill the Inbox.",
+        aliases: ["device", "duplicate", "sender"],
+        build: (setting) => {
+          const line = setting.descEl.createDiv({ cls: "ytfree-notify-status" });
+          let button: ButtonComponent | null = null;
+          const paint = (): void => {
+            line.setText(describeSender(plugin.subscriptions.alertSender(), deviceId()));
+            button?.setDisabled(plugin.subscriptions.isAlertSender());
+          };
+          setting.addButton((b) => {
+            button = b;
+            b.setButtonText("Send from this device").onClick(async () => {
+              await plugin.subscriptions.makeAlertSender();
+              paint();
+            });
+          });
+          paint();
+        },
+      },
+      {
+        name: "When to send",
+        desc: "Right away, or one alert listing every new video on a schedule. A scheduled alert checks every channel first. Obsidian has to be open on the sending device; a missed time sends once it opens.",
+        aliases: ["schedule", "digest", "hourly", "daily"],
+        build: (setting) =>
+          setting.addDropdown((dropdown) => {
+            for (const every of ALERT_EVERY) dropdown.addOption(every, EVERY_LABELS[every]);
+            dropdown.setValue(plugin.subscriptions.alertSchedule().every).onChange(async (value) => {
+              if (!isAlertEvery(value)) return;
+              await plugin.subscriptions.setAlertSchedule(value, plugin.subscriptions.alertSchedule().hour);
+            });
+          }),
+      },
+      {
+        name: "Once a day at",
+        desc: "The hour for Once a day, on the sending device's clock.",
+        build: (setting) =>
+          setting.addDropdown((dropdown) => {
+            for (let hour = 0; hour < 24; hour++) dropdown.addOption(String(hour), hourLabel(hour));
+            dropdown.setValue(String(plugin.subscriptions.alertSchedule().hour)).onChange(async (value) => {
+              const hour = Number(value);
+              if (!Number.isInteger(hour)) return;
+              await plugin.subscriptions.setAlertSchedule(plugin.subscriptions.alertSchedule().every, hour);
+            });
+          }),
       },
       {
         name: "Test it",
@@ -733,4 +782,17 @@ class ConfirmClearHistoryModal extends Modal {
   onClose(): void {
     this.contentEl.empty();
   }
+}
+
+const EVERY_LABELS: Record<AlertEvery, string> = {
+  now: "Right away",
+  "1h": "Every hour",
+  "4h": "Every 4 hours",
+  daily: "Once a day",
+};
+
+function hourLabel(hour: number): string {
+  if (hour === 0) return "12 AM";
+  if (hour === 12) return "12 PM";
+  return hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
 }

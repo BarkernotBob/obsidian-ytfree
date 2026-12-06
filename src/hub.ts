@@ -70,13 +70,21 @@ import { listFingerprint } from "./state-sync";
 import {
   buildPayload,
   notificationsReady,
-  pickNotifiable,
   rememberNotified,
   sendNotification,
   testPayload,
   unclaimed,
 } from "./notify";
 import type { NotificationSettings, Post, SendOutcome } from "./notify";
+import {
+  DEFAULT_DIGEST_HOUR,
+  announceable,
+  digestDue,
+  type AlertEvery,
+  type AlertSchedule,
+  type AlertSender,
+} from "./alert-digest";
+import { deviceId } from "./history-store";
 import { hubSlots, searchSlots, shownCount, watchedFraction } from "./cards";
 import type { CardActionKey, CardFacts, CardSlot } from "./cards";
 import {
@@ -658,6 +666,9 @@ export class SubscriptionsStore {
     // a fresh install importing three hundred channels should not announce
     // itself with a push about fifteen hundred videos it just discovered.
     const seeding = this.state.lastPolledAt === null;
+    // Read before this poll overwrites it: lets a phone tell whether a desktop
+    // is around before it makes itself the alert sender.
+    const desktopAround = this.state.lastPolledBy === "desktop";
     const added: HubItem[] = [];
     // The same rule per channel: a channel fetched for the first time (fresh
     // from an import, whose later rounds are no longer "seeding") fills the
@@ -767,7 +778,7 @@ export class SubscriptionsStore {
       // The claim and the send both live here, after the save, so that a feed
       // that threw halfway through still writes what it did get — and so that
       // nothing about a notification can decide whether a poll succeeded.
-      await this.notifyNewItems(added, seeding, quiet);
+      await this.notifyNewItems(added, seeding, quiet, desktopAround);
     }
     return checked;
   }
@@ -836,44 +847,142 @@ export class SubscriptionsStore {
     added: HubItem[],
     seeding: boolean,
     quiet: ReadonlySet<string> = new Set(),
+    desktopAround = false,
   ): Promise<void> {
     const settings = this.settings();
-    const candidates = added.length
-      ? pickNotifiable(added, this.state.items, this.state.notifiedVideos ?? [], {
-          showWatched: settings.showWatched,
-          includeShorts: settings.includeShorts,
-          blocked: this.ageBlocked(),
-        })
-      : [];
+    const ready = notificationsReady(settings.notifications);
 
-    // A video held for its age check (GitHub #111) is notified by the later
-    // poll that clears it, which is no longer seeding and whose `quiet` set is
-    // its own. One added by a seeding or first-sight poll is claimed now
-    // instead, so it stays as quiet as it would have been.
-    const held = added
-      .filter((item) => item.ageCheck === "pending" && (seeding || quiet.has(item.videoId)))
+    // Quiet videos are claimed by whichever device found them, sender or not:
+    // a seeding poll or a channel's first fetch, so they never become a push
+    // about a feed's whole back catalogue. Held age checks the same way (#111).
+    const quietClaims = added
+      .filter((item) => seeding || quiet.has(item.videoId))
       .map((item) => item.videoId);
-    const claims = [...candidates.map((item) => item.videoId), ...held];
-    if (claims.length) {
-      this.state.notifiedVideos = rememberNotified(this.state.notifiedVideos ?? [], claims, new Date());
+    if (quietClaims.length) {
+      this.state.notifiedVideos = rememberNotified(this.state.notifiedVideos ?? [], quietClaims, new Date());
+    }
+
+    // Upgrading with alerts already on: the first device to poll becomes the
+    // sender, so nobody is left without alerts. A phone defers to a desktop
+    // that polls too; the Alerts page can move it either way.
+    if (!this.state.alertSender && ready && (Platform.isDesktopApp || !desktopAround)) {
+      this.claimAlertSender();
+    }
+
+    // Only the sender announces, and only right away here; a schedule sends
+    // from `runDigestIfDue`. The rest of the devices just fill the Inbox.
+    const sender = this.state.alertSender;
+    const every = this.state.alertSchedule?.every ?? "now";
+    const candidates =
+      !seeding && sender?.id === deviceId() && every === "now"
+        ? announceable(this.state.items, this.state.notifiedVideos ?? [], sender.at, this.alertFilters())
+        : [];
+    if (candidates.length) {
+      this.state.notifiedVideos = rememberNotified(
+        this.state.notifiedVideos ?? [],
+        candidates.map((item) => item.videoId),
+        new Date(),
+      );
     }
 
     const disk = await this.save();
+    if (!candidates.length || !ready) return;
 
-    if (seeding || !candidates.length || !notificationsReady(settings.notifications)) return;
-
-    // Claimed above like the rest, never sent: see `quiet` in `poll`.
-    const mine = unclaimed(
-      candidates.filter((item) => !quiet.has(item.videoId)),
-      disk?.notifiedVideos ?? [],
-    );
+    // A second guard for the moment the sender changes hands.
+    const mine = unclaimed(candidates, disk?.notifiedVideos ?? []);
     if (!mine.length) return;
-
     await sendNotification(settings.notifications, buildPayload(mine, new Date()), postWebhook);
+  }
+
+  private alertFilters(): { showWatched: boolean; includeShorts: boolean; blocked: Set<string> } {
+    const settings = this.settings();
+    return {
+      showWatched: settings.showWatched,
+      includeShorts: settings.includeShorts,
+      blocked: this.ageBlocked(),
+    };
+  }
+
+  /** The device that sends alerts, from the synced state. */
+  alertSender(): AlertSender | undefined {
+    return this.state.alertSender;
+  }
+
+  alertSchedule(): AlertSchedule {
+    return this.state.alertSchedule ?? { every: "now", hour: DEFAULT_DIGEST_HOUR, at: "" };
+  }
+
+  isAlertSender(): boolean {
+    return this.state.alertSender?.id === deviceId();
+  }
+
+  /** Make this device the one that sends. Saved; the other devices follow. */
+  async makeAlertSender(): Promise<void> {
+    await this.refreshFromDisk();
+    this.claimAlertSender();
+    await this.save();
+  }
+
+  private claimAlertSender(): void {
+    this.state.alertSender = { id: deviceId(), label: deviceLabel(), at: new Date().toISOString() };
+  }
+
+  /**
+   * Pick when to send. Counted from now, so a new schedule never fires at once
+   * for a slot that started before it was chosen.
+   */
+  async setAlertSchedule(every: AlertEvery, hour: number): Promise<void> {
+    await this.refreshFromDisk();
+    const at = new Date().toISOString();
+    this.state.alertSchedule = { every, hour, at };
+    this.state.lastDigestAt = at;
+    await this.save();
+  }
+
+  /**
+   * The scheduled send. On the sender only, when a slot has started since the
+   * last one: check every channel first, then one push with every video not
+   * announced yet. Says whether it ran, so the minute timer can skip its own
+   * poll this time round.
+   */
+  async runDigestIfDue(now = new Date()): Promise<boolean> {
+    const settings = this.settings();
+    if (!notificationsReady(settings.notifications) || !this.isAlertSender()) return false;
+    if (!digestDue(this.state.alertSchedule, this.state.lastDigestAt, now)) return false;
+    await this.refreshFromDisk();
+    if (!this.isAlertSender() || !digestDue(this.state.alertSchedule, this.state.lastDigestAt, now)) {
+      return false;
+    }
+    // Stamp first: a digest that throws halfway must not retry every minute.
+    this.state.lastDigestAt = now.toISOString();
+    await this.save();
+
+    await this.poll();
+
+    const sender = this.state.alertSender;
+    if (!sender) return true;
+    const videos = announceable(this.state.items, this.state.notifiedVideos ?? [], sender.at, this.alertFilters());
+    if (!videos.length) return true;
+    this.state.notifiedVideos = rememberNotified(
+      this.state.notifiedVideos ?? [],
+      videos.map((item) => item.videoId),
+      new Date(),
+    );
+    const disk = await this.save();
+    const mine = unclaimed(videos, disk?.notifiedVideos ?? []);
+    if (mine.length) {
+      await sendNotification(settings.notifications, buildPayload(mine, new Date(), { digest: true }), postWebhook);
+    }
+    return true;
   }
 
   /** Prove a webhook URL without waiting for a channel to publish something. */
   async sendTestNotification(): Promise<SendOutcome> {
+    // Testing from a device when none sends yet makes it the sender: the one
+    // you just proved works is the one you meant.
+    if (!this.state.alertSender && notificationsReady(this.settings().notifications)) {
+      await this.makeAlertSender();
+    }
     return sendNotification(this.settings().notifications, testPayload(new Date()), postWebhook);
   }
 
@@ -4840,4 +4949,14 @@ export function unsubscribeWithUndo(store: SubscriptionsStore, channelId: string
     notice.hide();
   });
   return true;
+}
+
+/** A name for this device on the Alerts page. Obsidian has no device name to give. */
+function deviceLabel(): string {
+  if (Platform.isMacOS && Platform.isDesktopApp) return "Your Mac";
+  if (Platform.isWin) return "Your Windows PC";
+  if (Platform.isLinux) return "Your Linux PC";
+  if (Platform.isIosApp) return Platform.isTablet ? "Your iPad" : "Your iPhone";
+  if (Platform.isAndroidApp) return Platform.isTablet ? "Your Android tablet" : "Your Android phone";
+  return "Another device";
 }
