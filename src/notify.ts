@@ -13,6 +13,7 @@
  * and `rememberNotified`, and they are tested without a network.
  */
 
+import { HANDOFF_ACTION } from "./handoff.ts";
 import type { HubItem } from "./subscriptions.ts";
 
 /** JSON body, or the human sentence on its own. See `NotificationFormat`. */
@@ -250,6 +251,21 @@ export function testPayload(now: Date): NotificationPayload {
 }
 
 /**
+ * Where tapping the notification goes (ntfy's `Click` header).
+ *
+ * One video opens that video in the plugin, through the same `obsidian://ytfree`
+ * handler the bookmarklet uses, so it plays ad-free here and not in the YouTube
+ * app. More than one, or the test, opens the subscriptions hub. Every value is
+ * percent-encoded ASCII, so it is always a legal header.
+ */
+export function clickUrl(payload: Pick<NotificationPayload, "videos">): string {
+  if (payload.videos.length === 1) {
+    return `obsidian://${HANDOFF_ACTION}?url=${encodeURIComponent(payload.videos[0].url)}`;
+  }
+  return `obsidian://${HANDOFF_ACTION}?view=subscriptions`;
+}
+
+/**
  * What a POST looks like, whichever format is chosen.
  *
  * JSON is the default and is what a webhook consumer, a Shortcut or an
@@ -257,14 +273,14 @@ export function testPayload(now: Date): NotificationPayload {
  * body verbatim as the notification: pointed at a topic URL, a JSON body shows
  * up on the lock screen as JSON.
  *
- * `Title` is set in both cases. ntfy reads it; everything else ignores an extra
- * header, so it costs nothing to send.
+ * `Title` and `Click` are set in both cases. ntfy reads them; everything else
+ * ignores an extra header, so they cost nothing to send.
  */
 export function buildRequest(
   payload: NotificationPayload,
   format: NotificationFormat,
 ): { body: string; contentType: string; headers: Record<string, string> } {
-  const headers: Record<string, string> = { Title: payload.title };
+  const headers: Record<string, string> = { Title: payload.title, Click: clickUrl(payload) };
   if (format === "text") {
     return { body: payload.message || payload.title, contentType: "text/plain", headers };
   }
