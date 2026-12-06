@@ -496,3 +496,12 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   24/7 server poller. Accepted limit: alerts only fire when Obsidian is open somewhere and polls.
 - Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
   several videos or the test open the subscriptions hub.
+
+### 2026-12-06 (update notice, Isaiah asked; details Claude's call, open to change)
+
+- **The hub says when a newer version is out** ("for people who leave auto update off"). One line
+  above the list, Update opens `obsidian://show-plugin?id=ytfree` (Obsidian's own updater), × hides
+  it until the next version. Scope: docs/V1-SCOPE-UPDATE-NOTICE.md.
+- Source = the latest GitHub release's `manifest.json`, once a day per device, device-local storage.
+  **On by default** (Settings → Advanced), disclosed in the README. The plugin never installs
+  anything itself (Obsidian policy forbids self-updating).

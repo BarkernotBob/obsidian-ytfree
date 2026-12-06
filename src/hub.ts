@@ -67,6 +67,11 @@ import {
 } from "./subscriptions";
 import { SyncedFile, adapterDisk, appLocalCopy } from "./synced-file";
 import { listFingerprint } from "./state-sync";
+import { PLUGIN_PAGE_URI } from "./update-check.ts";
+import type { UpdateChecker } from "./update-check.ts";
+
+/** What the hub needs of the update check. */
+export type UpdateNotice = Pick<UpdateChecker, "available" | "dismiss" | "onChange">;
 import {
   buildPayload,
   notificationsReady,
@@ -1454,6 +1459,8 @@ export class HubView extends ItemView {
   private unsubscribe: (() => void) | null = null;
   /** Re-reads the state file while this view is open — see `HUB_REFRESH_MS`. */
   private refreshTimer: number | null = null;
+  private updateEl: HTMLElement | null = null;
+  private unsubscribeUpdates: (() => void) | null = null;
   // Nullable, and re-assigned on every `build()`: a rebuilt view must not be
   // able to draw into the elements of the screen it replaced.
   private listEl: HTMLElement | null = null;
@@ -1566,6 +1573,8 @@ export class HubView extends ItemView {
     private videoNotes: (() => VideoNote[]) | null = null,
     /** Watch history (GitHub #48). Null in tests: the History list is empty. */
     private history: HistoryStore | null = null,
+    /** "A newer version is out" above the list. Null: never shown. */
+    private updates: UpdateNotice | null = null,
   ) {
     super(leaf);
   }
@@ -1614,6 +1623,7 @@ export class HubView extends ItemView {
       }
       if (reason === "merge" || reason === "channels") this.renderList(true);
     });
+    this.unsubscribeUpdates = this.updates?.onChange(() => this.renderUpdateNotice()) ?? null;
     this.build();
     this.renderAll();
     // The phone may have hidden something since this window last looked. Cheap
@@ -1629,6 +1639,8 @@ export class HubView extends ItemView {
   async onClose(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.unsubscribeUpdates?.();
+    this.unsubscribeUpdates = null;
     if (this.refreshTimer !== null) window.clearInterval(this.refreshTimer);
     this.refreshTimer = null;
   }
@@ -1650,6 +1662,7 @@ export class HubView extends ItemView {
     this.listEl = null;
     this.channelsEl = null;
     this.statusEl = null;
+    this.updateEl = null;
     this.resultsEl = null;
     this.searchInputEl = null;
     this.syncSearchClear = null;
@@ -1712,6 +1725,9 @@ export class HubView extends ItemView {
       void run.then(() => this.renderAll());
     });
 
+    this.updateEl = root.createDiv({ cls: "ytfree-hub-update" });
+    this.renderUpdateNotice();
+
     this.buildItemFilter(root);
     this.statusEl = root.createDiv({ cls: "ytfree-hub-status" });
 
@@ -1721,6 +1737,39 @@ export class HubView extends ItemView {
       this.channelsEl = body.createDiv({ cls: "ytfree-hub-channels" });
       this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
     }
+  }
+
+  /**
+   * "YouTube for You 0.2.3 is available. [Update] [×]" — or nothing. Empty
+   * hides it (CSS `:empty`). Update is a plain link to Obsidian's own plugin
+   * page, which has the real Update button; the plugin installs nothing itself.
+   */
+  private renderUpdateNotice(): void {
+    const el = this.updateEl;
+    if (!el) return;
+    el.empty();
+    const version = this.updates?.available() ?? null;
+    if (!version) return;
+    el.setAttribute("role", "status");
+    el.createSpan({ cls: "ytfree-hub-update-text", text: `YouTube for You ${version} is available.` });
+    const link = el.createEl("a", {
+      cls: "ytfree-hub-update-link",
+      text: "Update",
+      href: PLUGIN_PAGE_URI,
+      attr: { "aria-label": `Open YouTube for You in Community plugins to update to ${version}` },
+    });
+    // Handed to the system the way a link in a note is, so the `obsidian://`
+    // URI comes back to Obsidian on desktop and phone alike.
+    link.addEventListener("click", (evt) => {
+      evt.preventDefault();
+      window.open(PLUGIN_PAGE_URI);
+    });
+    const close = el.createEl("button", {
+      cls: "ytfree-hub-icon-button ytfree-hub-update-close",
+      attr: { type: "button", "aria-label": "Hide until the next version", title: "Hide until the next version" },
+    });
+    setIcon(close, "x");
+    close.addEventListener("click", () => this.updates?.dismiss());
   }
 
   /**
