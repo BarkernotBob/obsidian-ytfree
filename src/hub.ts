@@ -49,6 +49,10 @@ import {
   FEED_ATTEMPTS,
   FEED_BACKOFF_MS,
   formatDuration,
+  applyVideoDetails,
+  durationDue,
+  isUpcomingPremiere,
+  itemAge,
   formatViews,
   mergeItems,
   mergeStates,
@@ -891,10 +895,16 @@ export class SubscriptionsStore {
    * or deleted video is asked once rather than on every poll forever.
    */
   private async backfillDurations(limit: number): Promise<void> {
+    // Never-asked first, then the one more ask a pre-fix `null` gets (a
+    // premiere asked before it aired; docs/V1-SCOPE-PREMIERES.md). A premiere
+    // not aired yet, or still playing, waits for its retry time.
+    const now = new Date();
     const pending = this.state.items
-      .filter((item) => item.state !== "dismissed" && item.durationSeconds === undefined)
-      .sort((a, b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0))
-      .slice(0, limit);
+      .map((item) => ({ item, due: durationDue(item, now) }))
+      .filter(({ due }) => due !== 0)
+      .sort((a, b) => a.due - b.due || (Date.parse(b.item.published) || 0) - (Date.parse(a.item.published) || 0))
+      .slice(0, limit)
+      .map(({ item }) => item);
     if (pending.length === 0) return;
 
     // One at a time (GitHub #37), and not past the hourly cap (#36).
@@ -905,7 +915,7 @@ export class SubscriptionsStore {
       // merge — while these are in flight. See `live`.
       const target = this.live(item);
       if (target.state === "dismissed") return;
-      target.durationSeconds = details.durationSeconds;
+      applyVideoDetails(target, details, new Date());
       // Free, and it is the thing the hub exists to hold on to: a Watch Later
       // item arrives without one, and a feed item whose video has since fallen
       // out of the 15-entry window can never get one anywhere else.
@@ -943,7 +953,7 @@ export class SubscriptionsStore {
       const target = this.itemFor(item.videoId);
       if (!target) continue;
       delete target.ageCheck;
-      if (target.durationSeconds === undefined) target.durationSeconds = details.durationSeconds;
+      applyVideoDetails(target, details, new Date());
       if (!target.description && details.description) target.description = details.description;
       cleared.push(target);
     }
@@ -1006,9 +1016,9 @@ export class SubscriptionsStore {
     // can land inside it. Never a duplicate.
     if (this.hasItem(result.videoId)) return "exists";
     rememberVideo(this.state, result.videoId);
-    this.state.items.push(
-      searchResultToItem(result, details.description, new Date(), details.durationSeconds),
-    );
+    const added = searchResultToItem(result, details.description, new Date(), details.durationSeconds);
+    applyVideoDetails(added, details, new Date());
+    this.state.items.push(added);
     this.emit();
     void this.save();
     return "added";
@@ -1045,6 +1055,7 @@ export class SubscriptionsStore {
       new Date(),
       details.durationSeconds,
     );
+    applyVideoDetails(item, details, new Date());
     this.state.items.push(item);
     this.emit();
     void this.save();
@@ -1298,7 +1309,7 @@ export class SubscriptionsStore {
     const now = this.live(live);
     if (details.description && now.state !== "dismissed") {
       now.description = details.description;
-      if (now.durationSeconds === undefined) now.durationSeconds = details.durationSeconds;
+      applyVideoDetails(now, details, new Date());
       void this.save();
     }
   }
@@ -3445,7 +3456,9 @@ export class HubView extends ItemView {
 
     // "Short" only where there is no length to state — a 45-second video says
     // 0:45, which is the same fact more precisely.
-    const length = formatDuration(item.durationSeconds);
+    // A premiere not aired yet has no length to state; say what it is instead
+    // (docs/V1-SCOPE-PREMIERES.md). The line under the title says when.
+    const length = isUpcomingPremiere(item, now) ? "Premiere" : formatDuration(item.durationSeconds);
     const { channel, trailing } = phoneSubParts(item, now);
 
     const card = this.buildCard({
@@ -3818,7 +3831,7 @@ export class HubView extends ItemView {
             title: item.title,
             channelId: item.channelId,
             channelTitle: item.channelTitle,
-            publishedText: relativeAge(item.published, new Date()),
+            publishedText: itemAge(item, new Date()),
             views: null,
             duration: formatDuration(item.durationSeconds),
             thumbnail: item.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
@@ -3843,7 +3856,7 @@ export class HubView extends ItemView {
       facts: [
         item ? formatDuration(item.durationSeconds) : (result?.duration ?? ""),
         result ? formatViews(result.views) : "",
-        item ? relativeAge(item.published, new Date()) : (result?.publishedText ?? ""),
+        item ? itemAge(item, new Date()) : (result?.publishedText ?? ""),
       ].filter(Boolean),
       // A search result carries no description — search never returns one — so
       // the modal fetches it once, on open, and says so until it lands.

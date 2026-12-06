@@ -17,6 +17,9 @@ import { requestUrl } from "obsidian";
 import { isAgeGatedAnswer, reportAgeRestricted } from "./age-restricted.ts";
 import { botCheck, isBotCheckPlayability } from "./bot-check.ts";
 import { trimPlayerAnswer } from "./answer-trim.ts";
+import { parseVideoDetails } from "./video-details.ts";
+import type { VideoDetails } from "./video-details.ts";
+export type { VideoDetails } from "./video-details.ts";
 import { InfoCache } from "./info-cache.ts";
 import type { AnswerStore } from "./info-cache.ts";
 import { governor } from "./request-governor.ts";
@@ -207,26 +210,6 @@ export async function browseChannel(
   return parseChannelResponse(await callInnertube(BROWSE_URL, "web", body, true), channel);
 }
 
-/** What one player call is worth to the hub: the two facts a feed lacks. */
-export interface VideoDetails {
-  description: string;
-  /** Seconds, or null when the video would not answer. */
-  durationSeconds: number | null;
-  /** The uploader, for "open this video's channel" from a note. "" when unknown. */
-  channelId: string;
-  channelTitle: string;
-  /** The video's title, for a link opened with no hub item behind it. "" when unknown. */
-  title: string;
-  /**
-   * YouTube answered at all (any playability status), so the age check of a
-   * feed item is done. False on a network failure or a bot-check pause: ask
-   * again later (GitHub #111).
-   */
-  answered: boolean;
-  /** The answer was an age or content gate (GitHub #111). */
-  ageRestricted: boolean;
-}
-
 /**
  * The description and length of one video.
  *
@@ -239,32 +222,7 @@ export interface VideoDetails {
  */
 export async function fetchVideoDetails(videoId: string): Promise<VideoDetails> {
   try {
-    const response = await fetchPlayer(videoId, "android");
-    const playability = (response as { playabilityStatus?: { status?: unknown; reason?: unknown } })
-      ?.playabilityStatus;
-    // A bot check is no answer about the video itself: ask again later.
-    const answered =
-      typeof playability?.status === "string" && !isBotCheckPlayability(playability.status, playability.reason);
-    const details = (response as {
-      videoDetails?: {
-        shortDescription?: unknown;
-        lengthSeconds?: unknown;
-        channelId?: unknown;
-        author?: unknown;
-        title?: unknown;
-      };
-    }).videoDetails;
-    // `lengthSeconds` is a *string* of digits in every player response measured.
-    const length = Number(details?.lengthSeconds);
-    return {
-      description: typeof details?.shortDescription === "string" ? details.shortDescription : "",
-      durationSeconds: Number.isFinite(length) && length > 0 ? length : null,
-      channelId: typeof details?.channelId === "string" ? details.channelId : "",
-      channelTitle: typeof details?.author === "string" ? details.author : "",
-      title: typeof details?.title === "string" ? details.title : "",
-      answered,
-      ageRestricted: isAgeGatedAnswer(response),
-    };
+    return parseVideoDetails(await fetchPlayer(videoId, "android"));
   } catch {
     return {
       description: "",
@@ -274,6 +232,9 @@ export async function fetchVideoDetails(videoId: string): Promise<VideoDetails> 
       title: "",
       answered: false,
       ageRestricted: false,
+      upcoming: false,
+      live: false,
+      premiereAt: "",
     };
   }
 }
