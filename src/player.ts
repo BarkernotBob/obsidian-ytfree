@@ -20,6 +20,7 @@ import { badgeText, bufferedAhead, HD_WAIT_MS, hdStartPhase, rungPhase, within }
 import type { HdState } from "./hd-status.ts";
 import { LATE_LOCK_PAUSE_MS, shouldLeaveFullscreenForBackground, shouldResumeSystemPause } from "./keep-playing.ts";
 import { KEEPALIVE_MAX_MS, silentWav } from "./silent-audio.ts";
+import { AudioTwin } from "./audio-twin.ts";
 
 export type { StreamProvider };
 
@@ -31,6 +32,8 @@ const NATIVE_HLS_TOP = 1080;
 const RECOVERY_COOLDOWN_MS = 2000;
 
 export interface PlayerOptions {
+  /** Phone: play the sound from an audio twin (`src/audio-twin.ts`). */
+  audioTwin?: boolean;
   /**
    * Where the `<video>` goes, when it is not the container itself. Mobile docks
    * the player in a fixed-aspect box that also holds the poster and the
@@ -469,6 +472,10 @@ export class YtFreePlayer {
   private onKeepPlayingBlur: (() => void) | null = null;
   /** Paused from the lock screen or AirPods and not played since. */
   private heldInBackground = false;
+  /** The phone's audio twin, from the first Play, when the setting is on. */
+  private twin: AudioTwin | null = null;
+  /** The 360p (non-HLS) link the twin plays. */
+  private twinUrl: string | null = null;
   /** The developer's audio-only test element, while it runs; see `toggleAudioOnlyTest`. */
   private audioTest: HTMLAudioElement | null = null;
   private onKeepPlayingAudioTest: (() => void) | null = null;
@@ -628,8 +635,10 @@ export class YtFreePlayer {
     }
     if (session?.muted !== undefined) this.video.muted = session.muted;
     if (session?.onVolume) {
+      // With the twin carrying the sound the video is muted on purpose; what
+      // the reader set is the twin's.
       this.video.addEventListener("volumechange", () =>
-        session.onVolume?.(this.video.volume, this.video.muted),
+        session.onVolume?.(this.video.volume, this.twin ? this.twin.muted : this.video.muted),
       );
     }
 
@@ -955,11 +964,18 @@ export class YtFreePlayer {
       ["pause", () => {
         // While the background hold plays silence, iOS may think something is
         // still playing and send Pause for an AirPods tap that means Play.
-        if (this.video.paused && silencePlaying()) {
+        if (this.video.paused && silencePlaying() && !this.twin?.playing) {
           void this.withMedia(() => this.play());
           return;
         }
         this.readerPauseAt = Date.now();
+        // In the background the video is already paused (the phone did it) and
+        // the sound is the twin's: pause that, and say so, since no `pause`
+        // event from the video will.
+        if (this.twin?.playing) {
+          this.twin.pause();
+          session.playbackState = "paused";
+        }
         this.video.pause();
       }],
       ["seekbackward", () => this.seekBy(-10)],
@@ -990,7 +1006,7 @@ export class YtFreePlayer {
       session.setPositionState({
         duration,
         playbackRate: this.video.playbackRate || 1,
-        position: Math.min(Math.max(0, this.video.currentTime), duration),
+        position: Math.min(Math.max(0, this.soundTime()), duration),
       });
     } catch {
       // WebKit throws if position and duration disagree, which they briefly do
@@ -1014,9 +1030,50 @@ export class YtFreePlayer {
     }
   }
 
+  /**
+   * Where the sound is: the twin's time while it plays on in the background
+   * (the video is paused behind the lock screen), the video's otherwise.
+   */
+  private soundTime(): number {
+    return this.twin?.playing && activeDocument.hidden ? this.twin.time : this.video.currentTime;
+  }
+
+  /**
+   * The audio twin (`src/audio-twin.ts`), made and unlocked inside the tap that
+   * pressed Play. Phone only, our own stream only, and only with the setting.
+   */
+  private startTwin(): void {
+    if (!this.options.audioTwin || !Platform.isMobile || this.local || this.ytEmbed || this.destroyed) return;
+    if (!this.twin) {
+      this.twin = new AudioTwin(this.video, {
+        debug: this.options.debug,
+        pauseWasAsked: () => this.pausedByTyping || Date.now() - this.readerPauseAt <= 400,
+        refreshUrl: async () => {
+          const stream = await this.provider("fast", true);
+          if (stream.isHls) return null;
+          this.twinUrl = stream.url;
+          return stream.url;
+        },
+      });
+    }
+    const twin = this.twin;
+    if (this.twinUrl) twin.setUrl(this.twinUrl);
+    twin.prime();
+    if (this.twinUrl) return;
+    // Started straight in HD: the 360p link is looked up now, once.
+    void this.provider("fast", false)
+      .then((stream) => {
+        if (this.destroyed || this.twin !== twin || stream.isHls) return;
+        this.twinUrl = stream.url;
+        twin.setUrl(stream.url);
+        if (!this.video.paused) twin.play();
+      })
+      .catch(() => undefined);
+  }
+
   private seekBy(seconds: number): void {
     const duration = this.video.duration;
-    const target = this.video.currentTime + seconds;
+    const target = this.soundTime() + seconds;
     this.video.currentTime = Number.isFinite(duration)
       ? Math.min(Math.max(0, target), duration)
       : Math.max(0, target);
@@ -2196,6 +2253,13 @@ export class YtFreePlayer {
         // (Playing silence while visible made the lock-screen card read
         // "playing" for a paused video; Isaiah, 2026-12-06.)
         fullscreenAtHide = false;
+        // The sound ran on in the twin: the picture catches up to it. That
+        // play is ours, so the background guard has no claim on it.
+        if (this.twin?.playing) {
+          this.pausedWhileHidden = false;
+          this.resumeGuardUntil = 0;
+          this.twin.catchUpVideo();
+        }
         if (silencePlaying() && (silenceFor === null || silenceFor === this.nowPlayingKey)) stopSilence();
         return;
       }
@@ -2327,7 +2391,7 @@ export class YtFreePlayer {
    */
   isNowPlaying(): boolean {
     if (this.destroyed || nowPlayingOwner !== this.nowPlayingKey || this.video.ended) return false;
-    return !this.video.paused || this.heldInBackground;
+    return !this.video.paused || this.heldInBackground || Boolean(this.twin?.playing);
   }
 
   private startSmartLoop(): void {
@@ -2891,6 +2955,7 @@ export class YtFreePlayer {
     this.paintQualityChoice();
     if (this.wantHd && waitForHd && Hls.isSupported()) return this.loadHdFirst();
     const stream = await this.provider("fast", false);
+    if (!stream.isHls) this.twinUrl = stream.url;
     // Where this video was left, if it was left anywhere. `attach` seeks once
     // the media reports metadata, so this costs nothing when it is 0 and does
     // not race a timestamp link tapped a moment later — that seek is registered
@@ -3008,6 +3073,7 @@ export class YtFreePlayer {
     // The Quality pick is a tap: unlock the silent hold for the background test.
     primeSilence();
     this.setPendingPlay(false);
+    this.twin?.pause();
     this.video.pause();
     this.togglePanel(false);
     try {
@@ -3049,6 +3115,7 @@ export class YtFreePlayer {
   private unparkYouTubePlayer(embed: YouTubeEmbedHandle, at: number, playing: boolean): void {
     this.ytParked = null;
     this.setPendingPlay(false);
+    this.twin?.pause();
     this.video.pause();
     this.togglePanel(false);
     if (Math.abs(embed.time() - at) > 1) embed.seek(at);
@@ -3592,6 +3659,7 @@ export class YtFreePlayer {
     // Every Play is a tap or a media key: the one moment the silent element can
     // be unlocked for a background pause later on.
     primeSilence();
+    this.startTwin();
     // Asked for, so the background guard has no claim on it — including the
     // lock-screen Play button, which arrives here while the document is hidden.
     this.pausedWhileHidden = false;
@@ -3603,6 +3671,12 @@ export class YtFreePlayer {
     }
     this.setPendingPlay(false);
     void this.video.play().catch(() => { /* a gesture may still be required */ });
+    // The lock screen's Play: iOS may refuse the video in the background, and
+    // the sound is the twin's anyway.
+    if (activeDocument.hidden && this.twin) {
+      this.twin.play();
+      if (navigator.mediaSession) navigator.mediaSession.playbackState = "playing";
+    }
   }
 
   /**
@@ -3775,6 +3849,8 @@ export class YtFreePlayer {
       this.audioTest.pause();
       this.audioTest = null;
     }
+    this.twin?.destroy();
+    this.twin = null;
     this.stopAudioTestLog();
     this.clearNowPlaying();
     this.teardownHls();

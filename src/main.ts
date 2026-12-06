@@ -3787,6 +3787,8 @@ export default class YtFreePlugin extends Plugin {
         // builds its own `.ytfree-stage` around the video, which is what the
         // line needs to be able to sit on the picture's bottom edge.
         mediaHost: mobile ? media : undefined,
+        // Gap-free background audio (src/audio-twin.ts), a phone setting.
+        audioTwin: mobile && this.settings.seamlessBackgroundAudio,
         // Phones only. A desktop has a mouse on the native scrubber and no host
         // gesture to take the movement away in the first place.
         dragSeek: mobile,

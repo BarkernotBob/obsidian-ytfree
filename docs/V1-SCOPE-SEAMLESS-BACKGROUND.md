@@ -98,3 +98,35 @@ within 1 s of the window losing focus (the earliest sign the app is leaving) is 
 Logged as `keep playing: window blur` and `keep playing: pause while visible` so the next log shows
 whether blur arrives before the pause (if it does not, nothing changes). Still not zero: only an
 `<audio>` element can skip the pause, which is what the audio-only test checks.
+
+## Round 4: the audio twin (2026-12-06)
+
+Evidence: Isaiah's audio-only test (log 09:30:57) — an `<audio>` element got **no pause** leaving the
+app, and its clock kept real time (8.7 s in 8.7 s). The video gets paused 0.2-0.35 s before every
+exit. Isaiah: "I'm looking for 0."
+
+Built (`src/audio-twin.ts`, setting **Gap-free background audio**, Playback › Quality, phone only,
+off by default):
+1. First Play (a tap) makes and unlocks a hidden `<audio>` on the video's 360p progressive link.
+   It starts muted at the video's time; once the two are within 50 ms, the video is muted and the
+   twin has the sound. A 250 ms loop keeps them in step (rate bent ±5 %, seek past 0.5 s).
+2. The video leads in the app: play, pause (ours at once, unmarked after 0.7 s unless the app
+   left), seek, speed, buffering. The twin leads in the background; the lock screen's Pause/Play
+   and ±10 s act on it. Back in the app the picture jumps to the sound's time.
+3. Any twin failure (refused play, dead link after one refresh) gives the sound back to the video.
+4. Not with YouTube's player, local files, or the desktop.
+
+Cost: the 360p stream is downloaded a second time while playing (about 0.3 GB/hour).
+Known risk: lip sync is only as good as the 250 ms loop; watch for sound ahead/behind the picture.
+
+### Test on the phone (round 4)
+
+1. Settings › YouTube for You › Playback: turn on **Gap-free background audio**. Close and reopen
+   the note (it takes effect on the next video opened).
+2. Play a video. After a second or two, check lips match the sound.
+3. Swipe home. Expect: no gap at all. Lock. Expect: no gap.
+4. Come back. Expect: the picture is where the sound is, still playing, lips in sync.
+5. Play, tap Fullscreen, lock. Expect: no gap.
+6. Pause in the app. Expect: sound stops at once. Play. Expect: resumes in sync.
+7. Lock while playing, pause from the lock screen, then Play from the lock screen within 30 s.
+   Expect: pauses and resumes.
