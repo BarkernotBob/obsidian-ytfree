@@ -96,8 +96,8 @@ notification that fails is worth strictly less than the poll that produced it.
 - **A minimum-count threshold.** Cheap to build and a trap: the videos under the
   threshold are still marked notified, so they are silently swallowed forever.
   It only becomes safe alongside a digest, which is its own ticket.
-- **Rich payloads.** Thumbnails, click-through URLs, per-service priority and
-  tag headers. v1 sets `Title` and nothing else.
+- **Rich payloads.** Thumbnails, per-service priority and tag headers. v1 sets
+  `Title`, and `Click` since 2026-12-04 (below).
 - **Notification history.** A list in settings of what was sent when.
 - **Notifying for Watch Later and account-sync additions.** Those arrive because
   you put them there. A push telling you about your own click is noise.
@@ -117,3 +117,19 @@ notification that fails is worth strictly less than the poll that produced it.
 6. *Send a test notification* POSTs immediately and says what happened without
    moving anything else in the settings pane.
 7. Nothing in the settings pane changes size when clicked.
+
+## Addendum 2026-12-04: tapping the alert opens it
+
+Isaiah set alerts up with his own ntfy server and picked "built-in alerts + tap
+opens video" over a 24/7 server poller.
+
+- Every POST also carries ntfy's `Click` header. ntfy opens it on tap; other
+  services ignore it.
+- One new video: `obsidian://ytfree?url=<the video's YouTube URL>`, so it plays
+  in the plugin (ad-free), not the YouTube app.
+- Several videos, or the test: `obsidian://ytfree?view=subscriptions`, the hub.
+- Not in this: thumbnails (`Attach`), action buttons, priority, tags.
+
+**Manual test (iPhone, ntfy app):** set Alerts > Alert address to your topic URL,
+Format Text, Send test, tap the alert: Obsidian opens on Subscriptions. When a
+check finds one new video, tapping the alert opens that video's player.
