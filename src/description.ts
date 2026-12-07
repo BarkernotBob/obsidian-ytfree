@@ -171,6 +171,9 @@ export function linkifyTimestamps(text: string, videoId: string): string {
  *   rendering one as a list is the right answer.
  * - `[[` — an Obsidian wikilink, which makes a phantom note and shows up in the
  *   graph.
+ * - `#word` — an Obsidian tag. Creators hashtag everything (`#shorts`,
+ *   `#sponsored`), and every one landed in the vault's tag pane. Isaiah,
+ *   2026-12-06: nothing in a description becomes a tag. See `escapeHashtags`.
  *
  * Everything is escaped with a backslash rather than dropped, so the text still
  * reads exactly as written and copies back out clean.
@@ -197,7 +200,35 @@ export function escapeDescription(text: string): string {
       return line;
     })
     .join("\n")
-    .replace(/\[\[/g, "\\[\\[");
+    .replace(/\[\[/g, "\\[\\[")
+    .split("\n")
+    .map((line) => escapeHashtags(line))
+    .join("\n");
+}
+
+/**
+ * A `#` that Obsidian would read as the start of a tag: at the start of the
+ * text or after a character that can sit before a tag (space, bracket, quote,
+ * comma…), and followed by a character a tag can be made of.
+ *
+ * What it must not touch is a `#` inside a URL — `example.com/#about`,
+ * `page.html#top`, `?a=1#b` — which Obsidian never tags either, and which a
+ * backslash would break as a link. So a `#` after a letter, digit or URL
+ * punctuation is left alone. A `#` already escaped (`\#`) or doubled (`##`)
+ * is left alone too, so this is safe to run twice.
+ *
+ * Group 1 is the guard character, a capture rather than a lookbehind for the
+ * same iOS < 16.4 reason as `TIMESTAMP_RE`.
+ */
+const HASHTAG_RE = /(^|[^\p{L}\p{N}\\/#&?=.:@_-])#(?=[\p{L}\p{N}_/-])/gu;
+
+/**
+ * Escape every would-be tag in `text` as `\#`, which Obsidian renders as a
+ * plain `#` and leaves out of the tag index — in Reading view, Live Preview
+ * and the metadata cache alike.
+ */
+export function escapeHashtags(text: string): string {
+  return text.replace(HASHTAG_RE, "$1\\#");
 }
 
 /**
