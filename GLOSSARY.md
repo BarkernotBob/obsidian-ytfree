@@ -490,6 +490,14 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
   is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.
 
+### 2026-12-02 (Preview sideways on a phone; Isaiah's report, Claude's layout call)
+
+- **Phone landscape Preview = player left, everything else right.** Isaiah reported the sideways
+  Preview as "impossible to see and use" (166 x 94 pt picture, overlapping controls). The player
+  takes the left column at full height (smaller of 58% of the width and 16:9 of the free height);
+  title, facts, the four buttons and the tabs are on the right. Reading a tab hides the title,
+  facts and buttons, as upright. Claude's call, open to change after Isaiah's phone test.
+
 ### 2026-12-04 (new-video alerts, Isaiah)
 
 - New-video phone alerts use the **built-in Alerts page** (webhook to ntfy.sh, Format Text), not a
@@ -503,3 +511,10 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   starting 360p and swapping mid-play. HD later than that still swaps in (Claude's call; the wait
   length is open to Isaiah's pick).
 - The pop back after a swap is fixed by `startPosition` at the resume point (#152, merged).
+
+### 2026-12-06 (send feedback, Isaiah; [scope](docs/V1-SCOPE-FEEDBACK.md))
+
+- **Users send feedback from inside the plugin** ("Go", Isaiah): a Send feedback screen opens a
+  pre-filled GitHub issue (Bug report / Idea / Feedback forms, label `user-report`), or copies the
+  report. No backend, no sign-in. Reached from the command palette, Settings → Help and feedback,
+  the hub menu, and **the player's ⋯ pop-out** (Isaiah's addition).
