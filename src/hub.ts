@@ -1571,6 +1571,8 @@ export class HubView extends ItemView {
     private videoNotes: (() => VideoNote[]) | null = null,
     /** Watch history (GitHub #48). Null in tests: the History list is empty. */
     private history: HistoryStore | null = null,
+    /** Opens Send feedback. Null in tests: no link is drawn. */
+    private openFeedback: (() => void) | null = null,
   ) {
     super(leaf);
   }
@@ -2315,19 +2317,14 @@ export class HubView extends ItemView {
       new ImportSubscriptionsModal(this.app, this.store, () => this.renderAll()).open(),
     );
 
-    const input = tools.createEl("input", {
-      cls: "ytfree-hub-search-input ytfree-manage-filter",
-      type: "search",
-      attr: {
-        placeholder: `Filter ${this.store.state.channels.length} channels`,
-        enterkeyhint: "search",
-        autocapitalize: "off",
-        autocorrect: "off",
-        spellcheck: "false",
-        "aria-label": "Filter your subscriptions",
-      },
+    // The same field as every other search box: × to clear, one focus ring (#125).
+    const { field, input } = buildSearchField(tools, {
+      placeholder: `Filter ${this.store.state.channels.length} channels`,
+      label: "Filter your subscriptions",
+      // Survives a trip to a channel screen and back, like the hub's own filter.
+      value: this.manageQuery,
     });
-    input.value = this.manageQuery;
+    field.addClass("ytfree-manage-filter");
     input.addEventListener("input", () => {
       this.manageQuery = input.value;
       this.renderManageList();
@@ -2671,6 +2668,22 @@ export class HubView extends ItemView {
         this.selectChannel(channel.id);
       });
       this.addUnsubscribeMenu(row, channel);
+    }
+
+    // At the foot of the menu: out of the way of the list, but where you
+    // already are when something in the hub looks wrong (docs/V1-SCOPE-FEEDBACK.md).
+    if (this.openFeedback) {
+      const open = this.openFeedback;
+      const feedback = this.channelsEl.createEl("button", {
+        cls: "ytfree-hub-feedback",
+        attr: { type: "button" },
+      });
+      setIcon(feedback.createSpan({ cls: "ytfree-hub-feedback-icon" }), "message-square");
+      feedback.createSpan({ text: "Send feedback" });
+      feedback.addEventListener("click", () => {
+        this.setMenuOpen(false);
+        open();
+      });
     }
   }
 

@@ -113,6 +113,9 @@ you or your vault to its author or anyone else.
   YouTube as usual.
 - **An alert address you enter** (optional, blank by default): when you set one, new videos are
   posted there.
+- **Send feedback** (only when you press its Send button): your report, and the app info shown
+  on that screen if you leave it on, go to the author's feedback relay (`script.google.com`), which
+  posts them as a public GitHub issue. Open on GitHub and Copy send nothing themselves.
 
 **Your files.** YouTube for You runs no other program and reads or writes nothing outside your
 vault. Its own data is in `.obsidian/plugins/ytfree/`. (Older versions that had YouTube sign-in

@@ -5459,3 +5459,194 @@ body.ytfree-immersive-open .ytfree-preview-close {
 .ytfree-unfold-icon {
   display: flex;
 }
+
+/* ------------------------------------------------------------------ Send feedback
+   docs/V1-SCOPE-FEEDBACK.md. The hub's link sits at the foot of the channel
+   list; the screen is an ordinary modal. */
+
+.ytfree-hub-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  width: 100%;
+  min-height: 36px;
+  margin-top: var(--size-4-3);
+  padding: 0 var(--size-4-2);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-feedback {
+  min-height: 44px;
+}
+
+.ytfree-hub-feedback-icon {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-hub-feedback:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+.ytfree-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-4);
+}
+
+.ytfree-feedback-intro {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* Three equal tiles in one row, icon over a one-word label. */
+.ytfree-feedback-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback .ytfree-feedback-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-1);
+  height: auto;
+  min-height: 64px;
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+}
+
+.ytfree-feedback-kind-icon {
+  display: inline-flex;
+}
+
+.ytfree-feedback .ytfree-feedback-kind.is-active {
+  border-color: var(--interactive-accent);
+  background: hsla(var(--interactive-accent-hsl), 0.12);
+  color: var(--text-accent);
+}
+
+.ytfree-feedback-text {
+  display: block;
+  width: 100%;
+  min-height: 7.5em;
+  resize: vertical;
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+}
+
+.ytfree-feedback-card {
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.ytfree-feedback-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+}
+
+.ytfree-feedback-card-title {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.ytfree-feedback-info {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+
+.ytfree-feedback-info-line {
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback-info-key {
+  flex: 0 0 auto;
+  min-width: 6.5em;
+  color: var(--text-faint);
+}
+
+.ytfree-feedback-info-value {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ytfree-feedback-note {
+  margin-top: var(--size-4-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.ytfree-feedback-card.is-off .ytfree-feedback-info {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+.ytfree-feedback-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+
+.ytfree-feedback-buttons button {
+  width: 100%;
+  min-height: 44px;
+}
+
+.ytfree-feedback-public {
+  margin-bottom: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+}
+
+.ytfree-feedback-others {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback .ytfree-feedback-secondary {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-feedback .ytfree-feedback-secondary:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+@media (min-width: 600px) {
+  .ytfree-feedback-modal {
+    width: min(520px, 92vw);
+  }
+}

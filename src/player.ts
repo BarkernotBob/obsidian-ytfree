@@ -15,6 +15,7 @@ import type { PlaybackWindow, SilenceSource } from "./silence.ts";
 // on mobile.
 import type { ResolvedStream, StreamProvider } from "./stream.ts";
 import { fullscreenPress } from "./fullscreen.ts";
+import { recordPlaybackError, recordPlayer } from "./feedback.ts";
 import { dropOnJump, VIRTUAL_FRAG_POLICY, virtualLoader } from "./virtual-loader.ts";
 import { badgeText, bufferedAhead, HD_WAIT_MS, hdStartPhase, rungPhase, within } from "./hd-status.ts";
 import type { HdState } from "./hd-status.ts";
@@ -101,6 +102,8 @@ export interface PlayerOptions {
    * year does not deserve a permanent thumb-sized target next to Play.
    */
   onOpenSettings?: () => void;
+  /** Send feedback, the last line of the pop-out. Absent, not drawn. */
+  onFeedback?: () => void;
   /**
    * Back to the hub: the grid button, first on the left of the bar (Isaiah,
    * 2026-11-12). A note's player brings the hub tab forward and keeps playing;
@@ -2148,6 +2151,22 @@ export class YtFreePlayer {
       });
     }
 
+    if (this.options.onFeedback) {
+      // Beside the way to settings, for the moment something in the player
+      // just went wrong (Isaiah, 2026-12-06).
+      const el = panel.createEl("button", {
+        cls: "ytfree-panel-link",
+        text: "Send feedback or report a bug…",
+        attr: { "aria-label": "Send feedback or report a bug" },
+      });
+      el.type = "button";
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.togglePanel(false);
+        this.options.onFeedback?.();
+      });
+    }
+
     // Anywhere else, and Escape. Registered on the document because a tap on
     // the note behind the panel is the commonest way to mean "done", and it
     // never reaches this element.
@@ -3452,7 +3471,10 @@ export class YtFreePlayer {
     if (!open || this.destroyed) return false;
     const at = this.video.currentTime > 0 ? this.video.currentTime : this.resumeSeconds();
     const ok = await this.openYouTubePlayer(open, true, at);
-    if (ok) this.onStatus(null);
+    if (ok) {
+      recordPlayer("YouTube's player", null);
+      this.onStatus(null);
+    }
     return ok;
   }
 
@@ -3495,6 +3517,7 @@ export class YtFreePlayer {
       this.onStatus(null);
     } catch (err) {
       if (needsYouTubePlayer(err) && (await this.handToYouTube())) return;
+      recordPlaybackError(`Could not play this video: ${(err as Error).message}`);
       this.onStatus(`Could not play this video: ${(err as Error).message}`);
     }
   }
@@ -3701,6 +3724,7 @@ export class YtFreePlayer {
   private attach(stream: ResolvedStream, resumeAt: number, autoplay: boolean, atTop = false): void {
     if (this.destroyed) return;
     this.sourced = true;
+    recordPlayer("our stream", (stream.height ?? 0) >= 720);
     this.teardownHls();
     if (!stream.isHls) this.setHd({ ...this.hdState, height: stream.height });
 
@@ -3824,7 +3848,10 @@ export class YtFreePlayer {
     if (this.recoveries >= MAX_CONSECUTIVE_RECOVERIES) {
       // The last tier (#43) before giving up.
       void this.handToYouTube().then((ok) => {
-        if (!ok) this.onStatus("Playback failed repeatedly. Reopen this note to try again.");
+        if (!ok) {
+          recordPlaybackError(`Playback failed repeatedly (${reason})`);
+          this.onStatus("Playback failed repeatedly. Reopen this note to try again.");
+        }
       });
       return;
     }
@@ -3854,6 +3881,7 @@ export class YtFreePlayer {
       this.setPendingPlay(false);
       // Every stream tier failed, or a bot-check pause: YouTube's player (#43).
       if (needsYouTubePlayer(err) && (await this.handToYouTube())) return;
+      recordPlaybackError(`Could not refresh stream: ${(err as Error).message}`);
       this.onStatus(`Could not refresh stream: ${(err as Error).message}`);
     } finally {
       this.recovering = false;

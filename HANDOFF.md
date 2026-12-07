@@ -35,7 +35,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`.
 5a. Preview sideways on a phone (docs/V1-SCOPE-PREVIEW-LANDSCAPE.md): player left at full height,
    the rest on the right. Harness: `node scripts/preview-landscape-harness.mjs`.
-6. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+6. In-plugin feedback / bug reports (docs/V1-SCOPE-FEEDBACK.md, PR #145): Isaiah said go
+   2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
+7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test
@@ -73,3 +75,7 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 - hls.js gets `startPosition` = the resume point (#150), reset to -1 after the first fragment
   buffers. Without it the mid-play 360p→HD swap fetched the opening fragment first (longer
   pause) and, where a browser drops a pre-metadata seek, restarted near 0:00.
+- `npm run build` fails on a broken styles.css (unclosed `{`, stray `}`, merge markers;
+  `scripts/check-css.mjs`). The vault build merges several branches that each append to the end
+  of styles.css; an interleaving merge once left 3 `{` open and the phone dropped every rule
+  after them (2026-12-06). Rebuild the file from each branch's own copy, never by hand-merging.
