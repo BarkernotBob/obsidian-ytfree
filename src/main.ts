@@ -113,6 +113,7 @@ import {
   normaliseHeadings,
   notesWriteTarget,
   sectionEnd,
+  untagDescription,
 } from "./sections";
 import { notesToTidy, sweepNote } from "./tidy";
 import type { SweepHub, TidyCandidate } from "./tidy";
@@ -1086,8 +1087,41 @@ export default class YtFreePlugin extends Plugin {
       callback: () => void this.normaliseHeadingsInActiveNote(),
     });
 
+    this.addCommand({
+      id: "untag-descriptions",
+      name: "Stop description hashtags being tags in all video notes",
+      callback: () => void this.untagAllDescriptions(),
+    });
+
     this.settingTab = new YtFreeSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
+  }
+
+  /**
+   * Escape the hashtags in the description of every video note, so a
+   * creator's `#shorts` stops showing up in the vault's tags. New notes are
+   * written escaped; this is the one-off for the ones written before that.
+   *
+   * A command, not a migration on load, for the same reason as
+   * `normaliseHeadingsInActiveNote`: nothing rewrites files behind the
+   * reader's back. Only the description section changes (see
+   * `untagDescription`), and a note with nothing to escape is not written at
+   * all, so its modified time and sync state stay put.
+   */
+  private async untagAllDescriptions(): Promise<void> {
+    let changed = 0;
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (!this.videoIdForNote(file.path)) continue;
+      const before = await this.app.vault.cachedRead(file);
+      if (untagDescription(before) === before) continue;
+      await this.app.vault.process(file, (content) => untagDescription(content));
+      changed++;
+    }
+    new Notice(
+      changed === 0
+        ? "YouTube for You: no video note has a hashtag left to escape."
+        : `YouTube for You: escaped the description hashtags in ${changed} ${changed === 1 ? "note" : "notes"}.`,
+    );
   }
 
   /**

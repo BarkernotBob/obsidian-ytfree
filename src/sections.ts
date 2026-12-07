@@ -11,6 +11,8 @@
  * testable under plain `node --test`.
  */
 
+import { escapeHashtags } from "./description.ts";
+
 // Level one, all four of them: a video note is a document whose top level is
 // its sections, and Obsidian's outline and fold arrows both read better for it.
 export const NOTES_HEADING = "# Notes";
@@ -213,3 +215,37 @@ export function normaliseHeadings(content: string): string {
  * keyboard away.
  */
 export type CollapseMode = "manual" | "keyboard" | null;
+
+/**
+ * Escape the hashtags in a note's description section, so they stop being
+ * vault tags — the clean-up half of `escapeHashtags` for notes written before
+ * new notes started escaping them (Isaiah, 2026-12-06).
+ *
+ * Only the description is touched: the reader's own Notes may well use tags
+ * on purpose, and the frontmatter's `tags:` is theirs too. The section runs to
+ * the next heading this plugin owns rather than to the next `#` line, because
+ * an older note can hold an unescaped `# SECTION` line from the description
+ * itself. Fenced lines are skipped (a tag in a code block is no tag, and a
+ * backslash there would show). Idempotent: an escaped `\#` is not matched again.
+ */
+export function untagDescription(content: string): string {
+  const start = headingLine(content, SECTION_HEADINGS.description);
+  if (start < 0) return content;
+  const lines = content.split("\n");
+  const owned = new Set([...SECTION_HEADINGS.notes, ...SECTION_HEADINGS.transcript, ...HEATMAP_ALIASES]);
+  let fence: string | null = null;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (owned.has(lines[i].trim())) break;
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(lines[i])?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      continue;
+    }
+    if (marker) {
+      fence = marker;
+      continue;
+    }
+    lines[i] = escapeHashtags(lines[i]);
+  }
+  return lines.join("\n");
+}
