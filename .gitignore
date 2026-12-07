@@ -8,3 +8,4 @@ node_modules
 /.vault
 /tests/fixtures/raw-channel/
 /tests/fixtures/raw-search/
+/.combined-build/
