@@ -490,6 +490,14 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
   is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.
 
+### 2026-12-02 (Preview sideways on a phone; Isaiah's report, Claude's layout call)
+
+- **Phone landscape Preview = player left, everything else right.** Isaiah reported the sideways
+  Preview as "impossible to see and use" (166 x 94 pt picture, overlapping controls). The player
+  takes the left column at full height (smaller of 58% of the width and 16:9 of the free height);
+  title, facts, the four buttons and the tabs are on the right. Reading a tab hides the title,
+  facts and buttons, as upright. Claude's call, open to change after Isaiah's phone test.
+
 ### 2026-12-04 (new-video alerts, Isaiah)
 
 - New-video phone alerts use the **built-in Alerts page** (webhook to ntfy.sh, Format Text), not a

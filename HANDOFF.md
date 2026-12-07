@@ -27,7 +27,14 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 4. Alerts tap-through (2026-12-04): ntfy `Click` header opens the video in the plugin
    (`obsidian://ytfree?url=…`) or the hub for several; addendum in docs/V1-SCOPE-NOTIFICATIONS.md.
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
-5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
+   `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
+   (2026-11-27) and the YouTube-style top row (2026-12-06); both are the only layout now, the
+   spike switches are gone. Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP.
+   Desktop hub one column vs grid: Isaiah undecided (one column is what's built).
+   Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`.
+5a. Preview sideways on a phone (docs/V1-SCOPE-PREVIEW-LANDSCAPE.md): player left at full height,
+   the rest on the right. Harness: `node scripts/preview-landscape-harness.mjs`.
 6. In-plugin feedback / bug reports (docs/V1-SCOPE-FEEDBACK.md, PR #145): Isaiah said go
    2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
 7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux

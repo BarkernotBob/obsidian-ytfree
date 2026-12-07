@@ -3127,15 +3127,15 @@ export default class YtFreePlugin extends Plugin {
    * the paragraph you just asked to read. The paragraph is marked the way
    * Obsidian marks the target of any link instead — the yellow flash.
    */
-  private jumpToTranscript(seconds: number): void {
+  private jumpToTranscript(seconds: number, quiet = false): boolean {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view) return;
+    if (!view) return false;
 
     const content = view.data;
     const line = transcriptLineFor(content, seconds);
     if (line === null) {
-      new Notice("YouTube for You: this note has no transcript to jump to yet.");
-      return;
+      if (!quiet) new Notice("YouTube for You: this note has no transcript to jump to yet.");
+      return false;
     }
 
     // The transcript is folded by default and folded again by every second tap
@@ -3155,6 +3155,7 @@ export default class YtFreePlugin extends Plugin {
     };
     if (unfolded) window.setTimeout(land, 0);
     else land();
+    return true;
   }
 
   /**
@@ -3293,6 +3294,7 @@ export default class YtFreePlugin extends Plugin {
     };
     this.follow = follow;
     this.markFollowedLine(view, line);
+    entry.player.setFollowing(true);
   }
 
   /** One step of the follow: which paragraph now, and has it changed? */
@@ -3359,6 +3361,7 @@ export default class YtFreePlugin extends Plugin {
     this.follow = null;
     window.clearInterval(follow.timer);
     follow.release();
+    follow.entry.player.setFollowing(false);
   }
 
   /**
@@ -3781,6 +3784,9 @@ export default class YtFreePlugin extends Plugin {
         // builds its own `.ytfree-stage` around the video, which is what the
         // line needs to be able to sit on the picture's bottom edge.
         mediaHost: mobile ? media : undefined,
+        // Ours everywhere, tools on the picture's top row (Isaiah, 2026-11-27
+        // and 2026-12-06).
+        ownTransport: true,
         // Phones only. A desktop has a mouse on the native scrubber and no host
         // gesture to take the movement away in the first place.
         dragSeek: mobile,
@@ -3814,8 +3820,14 @@ export default class YtFreePlugin extends Plugin {
         // paragraph of about twenty seconds, so shifting the query back five
         // would sometimes land on the paragraph *before* the words on screen,
         // which is the one thing this control must never do.
+        // The strip's Transcript button: this moment, followed. A note with no
+        // timed paragraphs yet still gets its Transcript heading.
         onJumpToMoment:
-          noteFile instanceof TFile ? (seconds) => this.jumpToTranscript(seconds) : undefined,
+          noteFile instanceof TFile
+            ? (seconds) => {
+                if (!this.jumpToTranscript(seconds, true)) this.jumpToSection(noteFile, "transcript");
+              }
+            : undefined,
         // Where you got to last time, and where you are getting to now. Read
         // through the store on each call rather than captured once, so a video
         // open in two panes agrees with itself.
