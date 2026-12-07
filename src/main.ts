@@ -1,6 +1,7 @@
 import { Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
+  apiVersion,
   FileSystemAdapter,
   MarkdownPostProcessorContext,
   MarkdownRenderChild,
@@ -126,6 +127,9 @@ import {
   YtDlpMissingError,
 } from "./stream";
 import type { StreamProvider } from "./stream";
+import { FeedbackModal } from "./feedback-modal";
+import { recordPlaybackError } from "./feedback";
+import type { FeedbackEnv, FeedbackKind } from "./feedback";
 
 /** A frontmatter field's first value: the field itself, or its first item when it is a list. */
 function firstValue(field: unknown): unknown {
@@ -1155,6 +1159,8 @@ export default class YtFreePlugin extends Plugin {
           () => this.videoNotes(),
           // The History list and its stats line (GitHub #48).
           this.history,
+          // Send feedback, at the foot of the channel list (docs/V1-SCOPE-FEEDBACK.md).
+          () => this.openFeedback(),
         ),
     );
 
@@ -1217,6 +1223,13 @@ export default class YtFreePlugin extends Plugin {
       name: "Show YouTube requests this session",
       checkCallback: (checking) =>
         this.developerCommand(checking, () => new Notice(`YouTube for You: ${governor.summary()}.`, 10000)),
+    });
+
+    // docs/V1-SCOPE-FEEDBACK.md: the way in for someone with a bug or an idea.
+    this.addCommand({
+      id: "send-feedback",
+      name: "Send feedback or report a bug",
+      callback: () => this.openFeedback(),
     });
 
     this.addCommand({
@@ -3822,6 +3835,9 @@ export default class YtFreePlugin extends Plugin {
         // Two ways out of the player and into its settings: the whole screen,
         // and the four dials you actually change while something is playing.
         onOpenSettings: () => this.openSettingsTab(),
+        // Under it in the pop-out (Isaiah, 2026-12-06): something just went
+        // wrong with a video, and this is where you are when it does.
+        onFeedback: () => this.openFeedback("bug"),
         // Back to the hub (Isaiah, 2026-11-12). A note stays open and keeps
         // playing behind the hub tab; Preview closes its sheet first, which
         // stops the video unless it is in Picture-in-Picture.
@@ -4283,6 +4299,27 @@ export default class YtFreePlugin extends Plugin {
    * sentence telling you where to go by hand rather than a button that does
    * nothing.
    */
+  /** The Send feedback screen (docs/V1-SCOPE-FEEDBACK.md). */
+  openFeedback(kind?: FeedbackKind): void {
+    new FeedbackModal(this.app, this.feedbackEnv(), kind).open();
+  }
+
+  private feedbackEnv(): FeedbackEnv {
+    const os = Platform.isIosApp
+      ? "iOS"
+      : Platform.isAndroidApp
+        ? "Android"
+        : Platform.isMacOS
+          ? "macOS"
+          : Platform.isWin
+            ? "Windows"
+            : Platform.isLinux
+              ? "Linux"
+              : "Unknown";
+    const device = Platform.isPhone ? "phone" : Platform.isTablet ? "tablet" : "desktop";
+    return { pluginVersion: this.manifest.version, obsidianVersion: apiVersion, os, device };
+  }
+
   private openSettingsTab(): void {
     const setting = (
       this.app as unknown as {
@@ -4638,6 +4675,7 @@ export default class YtFreePlugin extends Plugin {
           // the same dead connection at every retry without asking the network.
           started = null;
           resolved = null;
+          recordPlaybackError(err instanceof Error ? err.message : String(err));
           poster.disabled = false;
           setStatus(null);
           // A Play pressed while this was resolving is waiting on a stream that

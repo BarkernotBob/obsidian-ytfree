@@ -28,7 +28,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    (`obsidian://ytfree?url=…`) or the hub for several; addendum in docs/V1-SCOPE-NOTIFICATIONS.md.
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
 5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
-6. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
+6. In-plugin feedback / bug reports (docs/V1-SCOPE-FEEDBACK.md, PR #145): Isaiah said go
+   2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
+7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
 ## How to ship and test

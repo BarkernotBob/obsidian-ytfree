@@ -159,6 +159,7 @@ function fakePlugin() {
     stopFollowingTranscript: note("stopFollowingTranscript"),
     resetResolver: note("resetResolver"),
     resetFfmpeg: note("resetFfmpeg"),
+    openFeedback: note("openFeedback"),
     vaultPath: () => "/vault",
     hubSettings: () => ({ notifications: { webhook: "", enabled: false, format: "json" } }),
     history: { clear: async () => void calls.push("clearHistory") },
@@ -264,12 +265,12 @@ test("closing a search blocklist redraws the tab", () => {
 });
 
 
-test("on 1.13+ every row sits on one of seven sub-pages", () => {
+test("on 1.13+ every row sits on one of eight sub-pages", () => {
   reset(false);
   const defs = new Tab({}, fakePlugin()).getSettingDefinitions();
   assert.deepEqual(
     defs.map((d) => [d.type, d.name]),
-    ["Playback", "Notes", "Transcripts", "Subscriptions", "Alerts", "Links", "Advanced"].map((n) => ["page", n]),
+    ["Playback", "Notes", "Transcripts", "Subscriptions", "Alerts", "Links", "Advanced", "Help and feedback"].map((n) => ["page", n]),
   );
   for (const page of defs) assert.ok(page.desc, `${page.name} has no summary`);
 });

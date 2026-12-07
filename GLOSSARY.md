@@ -496,3 +496,10 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   24/7 server poller. Accepted limit: alerts only fire when Obsidian is open somewhere and polls.
 - Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
   several videos or the test open the subscriptions hub.
+
+### 2026-12-06 (send feedback, Isaiah; [scope](docs/V1-SCOPE-FEEDBACK.md))
+
+- **Users send feedback from inside the plugin** ("Go", Isaiah): a Send feedback screen opens a
+  pre-filled GitHub issue (Bug report / Idea / Feedback forms, label `user-report`), or copies the
+  report. No backend, no sign-in. Reached from the command palette, Settings → Help and feedback,
+  the hub menu, and **the player's ⋯ pop-out** (Isaiah's addition).

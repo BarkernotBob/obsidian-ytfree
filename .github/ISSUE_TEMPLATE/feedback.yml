@@ -1,0 +1,19 @@
+name: Feedback
+description: Anything else you'd like to tell us about YouTube for You.
+title: "[Feedback] "
+labels: ["question", "user-report"]
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Your feedback
+    validations:
+      required: true
+  - type: textarea
+    id: app-info
+    attributes:
+      label: App info
+      description: Filled in by the plugin. Optional.
+      render: text
+    validations:
+      required: false
