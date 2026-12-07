@@ -496,7 +496,12 @@ test("HD swapped in mid-play loads from where the reader is, not from the start 
   };
   const player = track(mount(provider));
   await player.load(true);
-  player.play();
+  // 360p has metadata (happy-dom never gets any) and was started by a Play
+  // that skips the first-Play HD wait: the lock screen or a media key, which
+  // reach the element directly. A first-Play HD later than the wait swaps the
+  // same way (start-once.test.ts).
+  Object.defineProperty(player.video, "readyState", { value: 1, configurable: true });
+  void player.video.play();
   // 360p has played a few seconds by the time HD arrives.
   player.video.currentTime = 4.5;
   releaseHd();

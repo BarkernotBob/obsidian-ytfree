@@ -505,6 +505,13 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
   several videos or the test open the subscriptions hub.
 
+### 2026-12-04 (video start blip, #150; [scope](docs/V1-SCOPE-START-ONCE.md))
+
+- **Start once**: with HD wanted, the first Play waits up to 5 s for HD and starts once instead of
+  starting 360p and swapping mid-play. HD later than that still swaps in (Claude's call; the wait
+  length is open to Isaiah's pick).
+- The pop back after a swap is fixed by `startPosition` at the resume point (#152, merged).
+
 ### 2026-12-06 (send feedback, Isaiah; [scope](docs/V1-SCOPE-FEEDBACK.md))
 
 - **Users send feedback from inside the plugin** ("Go", Isaiah): a Send feedback screen opens a
