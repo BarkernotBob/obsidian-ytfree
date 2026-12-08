@@ -77,7 +77,8 @@ import {
   unclaimed,
 } from "./notify";
 import type { NotificationSettings, Post, SendOutcome } from "./notify";
-import { hubSlots, searchSlots, shownCount, watchedFraction } from "./cards";
+import { FoldTracker } from "./fold";
+import { avatarHue, avatarInitial, hubSlots, searchSlots, shownCount, watchedFraction } from "./cards";
 import type { CardActionKey, CardFacts, CardSlot } from "./cards";
 import {
   browseChannel,
@@ -1532,6 +1533,10 @@ export class HubView extends ItemView {
   private menuButtonEl: HTMLElement | null = null;
   private menuLabelEl: HTMLElement | null = null;
   private menuOpen = false;
+  /** Phone hub: whether the top block is folded away (see `fold.ts`). */
+  private foldTracker: FoldTracker | null = null;
+  /** Phone hub: keeps the list's top padding equal to the floating block. */
+  private foldObserver: ResizeObserver | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -1566,6 +1571,8 @@ export class HubView extends ItemView {
     private videoNotes: (() => VideoNote[]) | null = null,
     /** Watch history (GitHub #48). Null in tests: the History list is empty. */
     private history: HistoryStore | null = null,
+    /** Opens Send feedback. Null in tests: no link is drawn. */
+    private openFeedback: (() => void) | null = null,
   ) {
     super(leaf);
   }
@@ -1631,11 +1638,14 @@ export class HubView extends ItemView {
     this.unsubscribe = null;
     if (this.refreshTimer !== null) window.clearInterval(this.refreshTimer);
     this.refreshTimer = null;
+    this.foldObserver?.disconnect();
+    this.foldObserver = null;
   }
 
   private build(): void {
     const root = this.contentEl;
     root.empty();
+    root.removeClass("ytfree-hub-compact");
     root.addClass("ytfree-hub");
     // NOT `is-phone`: that is Obsidian's own body class, and its rule block
     // redeclares `--view-top-spacing: 0`. Putting it on the view-content made
@@ -1660,6 +1670,9 @@ export class HubView extends ItemView {
     this.menuButtonEl = null;
     this.menuLabelEl = null;
     this.menuOpen = false;
+    this.foldTracker = null;
+    this.foldObserver?.disconnect();
+    this.foldObserver = null;
     this.cards.clear();
 
     if (this.mode === "browse") this.buildBrowse(root);
@@ -1673,12 +1686,31 @@ export class HubView extends ItemView {
   private buildHub(root: HTMLElement): void {
     const header = root.createDiv({ cls: "ytfree-hub-header" });
 
-    // Phone: the filters move into the collapsible menu and the header carries
-    // only the disclosure that says what is currently selected.
+    // Phone: the header carries the channel disclosure, and the six filters
+    // are a wrapping row of pills under the search box (Cinema, 2026-11-26),
+    // one tap away instead of inside the menu.
     if (this.phone) this.buildDisclosure(header);
     else this.buildFilters(header);
 
     const actions = header.createDiv({ cls: "ytfree-hub-actions" });
+
+    // Phone: the filter box is out of the way until asked for (Isaiah,
+    // 2026-11-27: the top of the hub was too tall). A query already typed
+    // keeps it open.
+    if (this.phone) {
+      const filterBtn = actions.createEl("button", {
+        cls: "ytfree-hub-icon-button ytfree-hub-filter-toggle",
+        attr: { type: "button", "aria-label": "Filter these videos", title: "Filter these videos" },
+      });
+      setIcon(filterBtn, "list-filter");
+      root.toggleClass("ytfree-hub-filtering", this.itemQuery.length > 0);
+      filterBtn.addEventListener("click", () => {
+        const open = !root.hasClass("ytfree-hub-filtering");
+        root.toggleClass("ytfree-hub-filtering", open);
+        this.unfold();
+        if (open) root.querySelector<HTMLInputElement>(".ytfree-hub-search input")?.focus();
+      });
+    }
 
     // The way to YouTube — a button with the words on it, not a bare glyph.
     //
@@ -1712,12 +1744,24 @@ export class HubView extends ItemView {
       void run.then(() => this.renderAll());
     });
 
+    if (this.phone) {
+      // Phone: the filter box, the pills and the count float over the top of
+      // the list and slide away as you scroll down — see `fold.ts` for why they
+      // float rather than sit above it.
+      const body = root.createDiv({ cls: "ytfree-hub-body" });
+      const fold = body.createDiv({ cls: "ytfree-hub-fold" });
+      this.buildItemFilter(fold);
+      this.buildFilters(fold.createDiv({ cls: "ytfree-hub-pills" }));
+      this.statusEl = fold.createDiv({ cls: "ytfree-hub-status" });
+      this.buildPhoneBody(body, fold);
+      return;
+    }
+
     this.buildItemFilter(root);
     this.statusEl = root.createDiv({ cls: "ytfree-hub-status" });
 
     const body = root.createDiv({ cls: "ytfree-hub-body" });
-    if (this.phone) this.buildPhoneBody(body);
-    else {
+    {
       this.channelsEl = body.createDiv({ cls: "ytfree-hub-channels" });
       this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
     }
@@ -2273,19 +2317,14 @@ export class HubView extends ItemView {
       new ImportSubscriptionsModal(this.app, this.store, () => this.renderAll()).open(),
     );
 
-    const input = tools.createEl("input", {
-      cls: "ytfree-hub-search-input ytfree-manage-filter",
-      type: "search",
-      attr: {
-        placeholder: `Filter ${this.store.state.channels.length} channels`,
-        enterkeyhint: "search",
-        autocapitalize: "off",
-        autocorrect: "off",
-        spellcheck: "false",
-        "aria-label": "Filter your subscriptions",
-      },
+    // The same field as every other search box: × to clear, one focus ring (#125).
+    const { field, input } = buildSearchField(tools, {
+      placeholder: `Filter ${this.store.state.channels.length} channels`,
+      label: "Filter your subscriptions",
+      // Survives a trip to a channel screen and back, like the hub's own filter.
+      value: this.manageQuery,
     });
-    input.value = this.manageQuery;
+    field.addClass("ytfree-manage-filter");
     input.addEventListener("input", () => {
       this.manageQuery = input.value;
       this.renderManageList();
@@ -2410,15 +2449,56 @@ export class HubView extends ItemView {
    * or closing it cannot resize the list or move a single card. Its height is
    * fixed whichever section you are reading, so it cannot resize itself either.
    */
-  private buildPhoneBody(body: HTMLElement): void {
+  private buildPhoneBody(body: HTMLElement, fold: HTMLElement): void {
     this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
+
+    // Scrolling down the list folds the filter box, the pills and the count
+    // away, leaving the one header row; a deliberate scroll back up brings them
+    // back. The rules, and why they are what they are, are in `fold.ts`.
+    const root = this.contentEl;
+    const list = this.listEl;
+    const tracker = new FoldTracker();
+    this.foldTracker = tracker;
+    let foldHeight = 0;
+
+    // The list's top padding is the block's height, so the first card starts
+    // under it rather than behind it. Measured, because the block is one row
+    // or three depending on the filter box and how the pills wrap.
+    const measure = (): void => {
+      const h = Math.ceil(fold.getBoundingClientRect().height);
+      if (h === foldHeight) return;
+      foldHeight = h;
+      list.style.setProperty("--ytfree-fold-height", `${h}px`);
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      this.foldObserver = new ResizeObserver(measure);
+      this.foldObserver.observe(fold);
+    }
+
+    list.addEventListener(
+      "scroll",
+      () => {
+        // Typing in the filter box keeps it in view.
+        if (fold.contains(activeDocument.activeElement)) {
+          tracker.reset(list.scrollTop);
+        } else {
+          tracker.update({
+            top: list.scrollTop,
+            scrollHeight: list.scrollHeight,
+            clientHeight: list.clientHeight,
+            foldHeight,
+          });
+        }
+        root.toggleClass("ytfree-hub-compact", tracker.folded);
+      },
+      { passive: true },
+    );
 
     this.scrimEl = body.createDiv({ cls: "ytfree-hub-scrim" });
     this.scrimEl.addEventListener("click", () => this.setMenuOpen(false));
 
     this.menuEl = body.createDiv({ cls: "ytfree-hub-menu" });
-    this.menuEl.createDiv({ cls: "ytfree-hub-menu-heading", text: "Show" });
-    this.buildFilters(this.menuEl);
     this.channelsEl = this.menuEl.createDiv({ cls: "ytfree-hub-channels" });
   }
 
@@ -2434,14 +2514,19 @@ export class HubView extends ItemView {
     if (open) this.menuEl.scrollTop = 0;
   }
 
-  /** What the collapsed menu says: the filter, then the channel. */
+  /** Bring the phone hub's top block back now, wherever the list is. */
+  private unfold(): void {
+    this.contentEl.removeClass("ytfree-hub-compact");
+    this.foldTracker?.reset(this.listEl?.scrollTop ?? 0);
+  }
+
+  /** What the collapsed menu says: the channel. The filter is its own pill row. */
   private renderMenuLabel(): void {
     if (!this.menuLabelEl) return;
-    const filterLabel = FILTER_LABELS.find(([value]) => value === this.filter)?.[1] ?? "Everything";
     const channel = this.channelFilter
       ? (this.store.state.channels.find((c) => c.id === this.channelFilter)?.title ?? "Channel")
       : "All channels";
-    this.menuLabelEl.setText(`${filterLabel} · ${channel}`);
+    this.menuLabelEl.setText(channel);
   }
 
   renderAll(): void {
@@ -2583,6 +2668,22 @@ export class HubView extends ItemView {
         this.selectChannel(channel.id);
       });
       this.addUnsubscribeMenu(row, channel);
+    }
+
+    // At the foot of the menu: out of the way of the list, but where you
+    // already are when something in the hub looks wrong (docs/V1-SCOPE-FEEDBACK.md).
+    if (this.openFeedback) {
+      const open = this.openFeedback;
+      const feedback = this.channelsEl.createEl("button", {
+        cls: "ytfree-hub-feedback",
+        attr: { type: "button" },
+      });
+      setIcon(feedback.createSpan({ cls: "ytfree-hub-feedback-icon" }), "message-square");
+      feedback.createSpan({ text: "Send feedback" });
+      feedback.addEventListener("click", () => {
+        this.setMenuOpen(false);
+        open();
+      });
     }
   }
 
@@ -3605,10 +3706,21 @@ export class HubView extends ItemView {
       .createDiv({ cls: "ytfree-hub-progress-fill" });
     fill.style.width = `${Math.round(spec.watched * 100)}%`;
 
-    const meta = card.createDiv({ cls: "ytfree-hub-meta" });
-    meta.createDiv({ cls: "ytfree-hub-title", text: spec.title });
-    if (this.phone) this.renderPhoneSub(meta, spec.phoneSub.channel, spec.phoneSub.trailing);
-    else meta.createDiv({ cls: "ytfree-hub-sub", text: spec.deskSubText });
+    // The byline: the channel's initial in a coloured circle, then the whole
+    // title and who made it. The circle stands in for a channel picture the hub
+    // does not store (#139); its colour comes from the name, so one channel is
+    // always the same colour. A class per colour, not an inline style.
+    const meta = card.createDiv({ cls: "ytfree-hub-meta ytfree-hub-byline" });
+    const channelName = spec.phoneSub.channel;
+    const avatar = meta.createSpan({
+      cls: `ytfree-hub-avatar ytfree-avatar-${avatarHue(channelName)}`,
+      attr: { "aria-hidden": "true" },
+    });
+    avatar.setText(avatarInitial(channelName));
+    const text = meta.createDiv({ cls: "ytfree-hub-text" });
+    text.createDiv({ cls: "ytfree-hub-title", text: spec.title });
+    if (this.phone) this.renderPhoneSub(text, spec.phoneSub.channel, spec.phoneSub.trailing);
+    else text.createDiv({ cls: "ytfree-hub-sub", text: spec.deskSubText });
 
     const actions = card.createDiv({ cls: "ytfree-card-actions" });
     const buttons = new Map<CardActionKey, CardButton>();
@@ -3926,7 +4038,7 @@ interface PreviewSpec {
 /** How often the transcript re-checks which line is being spoken. */
 const TRANSCRIPT_TICK_MS = 400;
 
-class PreviewModal extends Modal {
+export class PreviewModal extends Modal {
   /** The live player, once it has one. */
   private player: PreviewHandle | null = null;
   /** Set by `onClose`, so a mount that lands after the sheet is gone is dropped. */
@@ -4011,9 +4123,18 @@ class PreviewModal extends Modal {
     // picture and the facts do not have to be re-laid-out to give the reading
     // its own full-height column.
     const read = contentEl.createDiv({ cls: "ytfree-preview-read" });
+    // Cinema: the two headers are one row of tabs at the top of the region,
+    // and the sections under it are only their bodies. Moved rather than built
+    // there, so `disclose` and everything it wires stay exactly as they were.
+    const tabs = read.createDiv({ cls: "ytfree-preview-tabs" });
     this.mountDescription(read);
 
     this.mountTranscript(read);
+    for (const head of Array.from(
+      read.querySelectorAll(".ytfree-preview-disclose, .ytfree-preview-transcript-head"),
+    )) {
+      tabs.appendChild(head);
+    }
 
     // The starting state of the same flag `disclose` maintains. Exactly one
     // region opens by default — the transcript on a phone, the description off
@@ -4331,17 +4452,17 @@ class PreviewModal extends Modal {
       (cues) => {
         if (this.closed) return;
         if (cues.length === 0) {
-          nothing("Transcript — none for this video");
+          nothing("No transcript");
           return;
         }
-        label.setText(`Transcript · ${cues.length} sections`);
+        label.setText("Transcript");
         this.fillTranscript(body, cues);
         if (section.hasClass("is-open")) this.startTicking();
       },
       (err: unknown) => {
         console.error("YouTube for You: preview transcript could not be fetched.", err);
         if (this.closed) return;
-        nothing("Transcript — could not be fetched");
+        nothing("Transcript failed");
       },
     );
   }

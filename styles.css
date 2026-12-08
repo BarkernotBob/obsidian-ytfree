@@ -1558,28 +1558,29 @@ body.ytfree-immersive-open {
   flex: 0 0 auto;
 }
 
+/* Cinema pills: rounded, one line each, the selected one filled with the text
+   colour. Every pill keeps its size whatever is selected, so a tap never
+   re-wraps the row. */
 .ytfree-hub-filters {
   display: flex;
-  /* Wraps since the fifth chip — "In progress" is two words and a narrow
-     sidebar has no room for five on one line. Wrapping happens on a resize,
-     never on a click: the chips keep their width whatever is selected. */
   flex-wrap: wrap;
-  gap: 0.3em;
+  gap: 8px;
 }
 
-/* Active state is a background change only. A weight or border change would
-   re-measure the button and nudge its neighbours. */
 .ytfree-hub-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 16px;
+  box-sizing: border-box;
   background: transparent;
-  border: none;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
   box-shadow: none;
   color: var(--text-muted);
   cursor: var(--cursor);
-  padding: 0.3em 0.8em;
-  border-radius: var(--radius-s);
   font-size: var(--font-ui-small);
-  /* One line each, or a chip would change height when the row got tight and
-     take its neighbours with it. */
   white-space: nowrap;
 }
 
@@ -1590,8 +1591,21 @@ body.ytfree-immersive-open {
 }
 
 .ytfree-hub-filter.is-active {
-  background: var(--background-modifier-active-hover);
-  color: var(--text-normal);
+  background: var(--text-normal);
+  border-color: var(--text-normal);
+  color: var(--background-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-hub-filter.is-active:hover {
+    background: var(--text-normal);
+  }
+}
+
+.ytfree-hub-pills {
+  flex: 0 0 auto;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .ytfree-hub .ytfree-hub-icon-button {
@@ -1742,23 +1756,26 @@ body.ytfree-immersive-open {
  * title and a three-line one produce the same picture in the same place.
  */
 .ytfree-hub-card {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  grid-template-areas:
-    "thumb meta"
-    "thumb actions";
-  align-items: start;
-  gap: 0 0.8em;
-  padding: 8px 0.5em;
-  border-radius: var(--radius-m);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 16px;
   cursor: var(--cursor-link);
 }
 
-/* A column on a desktop; the phone block below turns it into two. */
+/*
+ * Cinema (docs/V1-SCOPE-CINEMA-UI.md): a grid of picture-first cards on a
+ * desktop, as many 260px-or-wider columns as the list has room for. The phone
+ * block below makes it one column.
+ */
 .ytfree-hub-grid {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+  padding: 8px 0;
 }
 
 /* Watched by an IntersectionObserver, never seen. */
@@ -1780,11 +1797,10 @@ body.ytfree-immersive-open {
 }
 
 .ytfree-hub-thumb {
-  grid-area: thumb;
   position: relative;
-  width: 160px;
-  height: 90px;
-  border-radius: var(--radius-s);
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--background-secondary);
 }
@@ -1812,9 +1828,49 @@ body.ytfree-immersive-open {
 }
 
 .ytfree-hub-meta {
-  grid-area: meta;
   min-width: 0;
 }
+
+/* The channel's initial, then the whole title and the byline beside it. */
+.ytfree-hub-byline {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.ytfree-hub-text {
+  min-width: 0;
+}
+
+/*
+ * The channel's initial in a coloured circle, standing in for a channel picture
+ * the hub does not store (#139). Eight fixed mid-tone colours that carry white
+ * text in a light theme and a dark one alike; the name picks the colour, so a
+ * channel is always the same one.
+ */
+.ytfree-hub-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 15px;
+  font-weight: var(--font-semibold);
+  line-height: 1;
+  user-select: none;
+}
+
+.ytfree-avatar-0 { background: #2f6fb0; }
+.ytfree-avatar-1 { background: #a0632b; }
+.ytfree-avatar-2 { background: #2f8f6a; }
+.ytfree-avatar-3 { background: #6a54b8; }
+.ytfree-avatar-4 { background: #b3563f; }
+.ytfree-avatar-5 { background: #355a8a; }
+.ytfree-avatar-6 { background: #8a3a6a; }
+.ytfree-avatar-7 { background: #5c7a2e; }
 
 /*
  * The four buttons.
@@ -1833,15 +1889,17 @@ body.ytfree-immersive-open {
  * accent, which is the same signal without the amnesia.
  */
 .ytfree-card-actions {
-  grid-area: actions;
   display: grid;
-  grid-template-columns: repeat(4, 96px);
-  grid-auto-rows: 34px;
-  justify-content: start;
-  gap: 4px;
-  padding-top: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 56px;
+  gap: 0;
 }
 
+/*
+ * Icon over label, no outline (Isaiah, 2026-11-26): a phone's tab bar, not a
+ * row of pills. With no border there is no edge for a word to crowd, and the
+ * longest label ("Preview", "Remove", "Delete") has its column to itself.
+ */
 .ytfree-card-act {
   display: grid;
   grid-template-areas: "s";
@@ -1849,13 +1907,14 @@ body.ytfree-immersive-open {
   box-sizing: border-box;
   overflow: hidden;
   margin: 0;
-  padding: 0;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--background-primary);
+  padding: 0 4px;
+  height: 56px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: 12px;
   font-weight: var(--font-normal);
   line-height: 1;
   cursor: pointer;
@@ -1876,27 +1935,27 @@ body.ytfree-immersive-open {
 /* Colour only — a border that appeared with the state would move the label, so
    it is present in every state and only its colour changes. */
 .ytfree-card-act.is-done {
-  border-color: var(--text-accent);
   color: var(--text-accent);
 }
 
 .ytfree-card-act.is-danger.is-done {
-  border-color: var(--text-error);
   color: var(--text-error);
 }
 
 .ytfree-card-state {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .ytfree-card-icon {
   display: flex;
   align-items: center;
-  --icon-size: 16px;
+  --icon-size: 22px;
 }
 
 .ytfree-card-label {
@@ -1948,20 +2007,18 @@ body.ytfree-immersive-open {
   background: var(--text-error);
 }
 
-/* Two lines maximum, always: a long title must not make its card taller than
-   the one above it. */
+/* The whole title, always (Isaiah, 2026-11-26): never an ellipsis. The card
+   grows to fit it; nothing beside it depends on its height. */
 .ytfree-hub-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  line-height: 1.35;
-  max-height: 2.7em;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: 1.3;
   color: var(--text-normal);
+  overflow-wrap: anywhere;
 }
 
 .ytfree-hub-sub {
-  margin-top: 0.25em;
+  margin-top: 4px;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   white-space: nowrap;
@@ -2601,6 +2658,7 @@ body.ytfree-immersive-open {
    one, and Restore is the only action it has. */
 .ytfree-hub-hidden-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 0.8em;
   height: 56px;
@@ -2634,9 +2692,8 @@ body.ytfree-immersive-open {
 }
 
 .ytfree-hub-hidden-row .ytfree-hub-title {
-  -webkit-line-clamp: 1;
-  max-height: 1.4em;
   font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
 }
 
 /* The label swaps to "Loading…" on click; the width must not follow it. */
@@ -2734,7 +2791,7 @@ body.ytfree-immersive-open {
    bordered boxes now, and a box flush against the screen edge reads as clipped. */
 .ytfree-hub.ytfree-phone .ytfree-hub-list {
   height: 100%;
-  padding: 0 8px calc(88px + env(safe-area-inset-bottom, 0px)) 8px;
+  padding: 0 16px calc(88px + env(safe-area-inset-bottom, 0px)) 16px;
   box-sizing: border-box;
 }
 
@@ -2783,23 +2840,6 @@ body.ytfree-immersive-open {
   color: var(--text-faint);
 }
 
-/* Three equal chips on one row — never a horizontal scroller. */
-.ytfree-hub.ytfree-phone .ytfree-hub-filters {
-  gap: 0.4em;
-}
-
-.ytfree-hub.ytfree-phone .ytfree-hub-filter {
-  /* Three across, then two: five 40pt targets do not fit across a phone, and a
-     tap target squeezed to 60pt is worse than a second row in a menu that is
-     already a sheet. */
-  flex: 1 1 30%;
-  min-width: 0;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--background-modifier-border);
-  font-size: var(--font-ui-small);
-}
-
 .ytfree-hub.ytfree-phone .ytfree-hub-channels {
   flex: none;
   padding: 0;
@@ -2816,82 +2856,28 @@ body.ytfree-immersive-open {
 }
 
 /*
- * A list, not a stack of floating cards.
- *
- * Rounded corners and a hover tint are how a desktop separates rows; a phone
- * separates them with a hairline, which is also what gives the delete column's
- * rule something to meet at both ends. Border-box, so adding the line does not
- * add a pixel to the row.
- */
-/*
- * The phone: a two-up grid of cards, not a list of rows.
- *
- * This is a rewrite, not a tweak. The dismiss column, the 112×63 thumbnail and
- * the byline geometry are all gone — Remove is one of four buttons now, and
- * four buttons need width to be legible. The prototype settled the shape: at
- * 390pt a two-up grid gives a ~178px card, four buttons across that is ~40px
- * each, which is a legal target but not a readable label, so the buttons are
- * 2×2 with an icon and a word. The price, stated plainly: a ~250px card, about
- * four per screen. See docs/V1-SCOPE-CARD-CONTROLS.md.
+ * The phone: one column of full-width cards (Cinema). The picture runs the
+ * width of the screen, the whole title sits under it beside the channel's
+ * initial, and the four actions are one row of icon-over-label buttons.
  */
 .ytfree-hub.ytfree-phone .ytfree-hub-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-  padding: 4px 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding: 8px 0;
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-card {
-  display: block;
-  height: auto;
   padding: 0;
-  box-sizing: border-box;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  background: var(--background-secondary);
-  overflow: hidden;
-}
-
-.ytfree-hub.ytfree-phone .ytfree-hub-thumb {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
   border-radius: 0;
 }
 
-.ytfree-hub.ytfree-phone .ytfree-hub-meta {
-  padding: 6px 8px 0;
-  min-width: 0;
-}
-
-/*
- * Two lines, and a fixed height for them.
- *
- * A one-line title and a two-line one have to make the same card, or the two
- * columns of the grid stop lining up with each other and every row below jogs.
- */
-.ytfree-hub.ytfree-phone .ytfree-hub-title {
-  font-size: var(--font-ui-small);
-  line-height: 1.3;
-  -webkit-line-clamp: 2;
-  height: 2.6em;
-  max-height: 2.6em;
-}
-
-/*
- * The byline: who made it, and when. Two segments, and the quiet half of the
- * card — see `phoneSubParts`. A fixed height, so a card with no date is the
- * same height as the one beside it.
- */
 .ytfree-hub.ytfree-phone .ytfree-hub-sub {
   display: flex;
   align-items: center;
   gap: 0.35em;
-  margin-top: 3px;
-  height: 16px;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-faint);
+  min-width: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-sub-name {
@@ -2906,15 +2892,6 @@ body.ytfree-immersive-open {
 .ytfree-hub.ytfree-phone .ytfree-hub-sub-age {
   flex: 0 0 auto;
   white-space: nowrap;
-}
-
-/* 2×2, 40px rows. The one shape that carries four equal, legible actions at
-   this width — a row of four cannot, and the labels clip to "Prev / Watc". */
-.ytfree-hub.ytfree-phone .ytfree-card-actions {
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: 40px;
-  justify-content: stretch;
-  padding: 6px;
 }
 
 /*
@@ -2948,7 +2925,8 @@ body.ytfree-immersive-open {
 /* A 40px target, and 16px text — anything smaller and iOS zooms the whole view
    when the box takes focus, which is a zoom nothing ever takes back. */
 .ytfree-hub.ytfree-phone .ytfree-hub-search {
-  padding: 0.4em 0.5em;
+  padding: 8px 16px 0;
+  border-bottom: none;
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-search-input {
@@ -3098,7 +3076,6 @@ body.ytfree-immersive-open {
 
 .ytfree-hub.ytfree-phone .ytfree-hub-hidden-row .ytfree-hub-title {
   height: auto;
-  max-height: 2.6em;
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-hidden-row .ytfree-hub-sub {
@@ -4046,13 +4023,24 @@ body.ytfree-immersive-open .ytfree-preview-close {
 
 /* ------------------------------------------ the phone, held sideways — 039 ---
  *
- * Landscape is the same sheet with the two resources swapped: 844 points of
- * width and 390 of height, where portrait has the opposite. Stacked, it does
- * not fit at any picture size worth watching — picture, title, facts,
- * disclosure and four buttons come to more than the screen before the
- * transcript asks for anything — so the answer is not a smaller picture, it is
- * the other axis. The picture and the facts take the left half, the transcript
- * takes the right half at full height, and the buttons run along the foot.
+ * Landscape is the player on the left at the full height of the sheet, and
+ * everything else in a column on the right: the whole title, the facts, the
+ * four buttons, and the Description | Transcript tabs with whatever is open.
+ *
+ * It used to be the other way round: a picture capped at a quarter of the
+ * screen's height so a half-width reading column fitted under it. On the
+ * Cinema player that was a 166 x 94 point picture with the control bar (also
+ * 166 wide) squeezing seven 40-point buttons into 23 points apiece, so they
+ * overlapped, and the close button floated off the picture (Isaiah, 2026-12-02:
+ * "a really small video viewer and buttons, like impossible to see and use").
+ *
+ * Sizes, all from the sheet rather than from a guess at the phone:
+ * - The player's column is the picture's width. That is the smaller of 58% of
+ *   the sheet's width, which leaves the right-hand column about 260 points on
+ *   the narrowest phone, and 16:9 of the height left after the control bar,
+ *   the strip and their gaps. On an iPhone 14 sideways that is 435 x 245.
+ * - The column is exactly the picture, so the close button sits on its corner.
+ * - The control bar is at least as wide as its seven buttons (328 points).
  *
  * `max-height` rather than an orientation query, because the thing that decides
  * this is how much vertical room there is: a split-screen or a hardware
@@ -4060,67 +4048,60 @@ body.ytfree-immersive-open .ytfree-preview-close {
  */
 @media (max-height: 520px) {
   .is-phone .modal.ytfree-preview-modal {
-    --ytfree-sheet-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+    /*
+     * The height the picture may have: the screen, less the home bar, the
+     * sheet's top gutter, the control bar (48), the strip (56) and the
+     * wrapper's two 4-point gaps.
+     */
+    --ytfree-land-picture-h: calc(
+      100vh - var(--safe-area-inset-bottom, 0px) - var(--size-4-2) - 48px - 56px - 8px
+    );
   }
 
   /* No status bar sideways, so a little room above the picture instead. */
   .is-phone .ytfree-preview-modal .modal-content {
     padding-top: var(--size-4-2);
-  }
-
-  .is-phone .ytfree-preview-modal .modal-content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    /*
-     * Picture, title, facts, whatever is left, and the buttons under both
-     * columns. `minmax(0, 1fr)` on the fourth: nothing is placed in it in the
-     * left column any more — the reading is one box in the right-hand column
-     * now — so it is spare space and is allowed to be nothing at all.
-     */
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-    gap: 0 0.9em;
+    grid-template-columns:
+      min(58%, max(328px, calc(var(--ytfree-land-picture-h) * 16 / 9)))
+      minmax(0, 1fr);
+    /* Title, facts, buttons, then the reading region takes what is left. */
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: 0 16px;
   }
 
   .is-phone .ytfree-preview-modal .ytfree-preview-player {
-    grid-area: 1 / 1;
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: start;
+    margin: 0;
   }
 
+  .is-phone .ytfree-preview-wrapper {
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  /* The whole title (Cinema), at the top of the right-hand column. */
   .is-phone .ytfree-preview-title {
-    grid-area: 2 / 1;
-    /* One line and an ellipsis. A long title in a half-width column is four
-       lines, and on a 390pt screen each one of them comes out of the picture
-       above it — the title is also the first thing in the description, and the
-       sheet was opened from a card that had it in full.
-       `nowrap`, not `-webkit-line-clamp`: a clamped `-webkit-box` reports a
-       min-content height of zero to the grid, so the row it is in collapses to
-       nothing the moment anything else on the sheet asks for space. */
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    /* `overflow: hidden` sets a grid item's automatic minimum size to zero, and
-       a row whose only item can be zero tall *is* zero tall as soon as the sheet
-       is over-constrained — which is exactly the moment the description opens.
-       One line, said out loud. */
-    min-height: 1.3em;
+    grid-area: 1 / 2;
+    margin-top: 0;
   }
 
   .is-phone .ytfree-preview-facts {
-    grid-area: 3 / 1;
+    grid-area: 2 / 2;
   }
 
-  /*
-   * Both regions, in the right-hand column, at the full height of the sheet.
-   *
-   * This used to be the sheet's one honest shortage: the description was pinned
-   * under the facts in the *left* column and capped at 30vh, because a
-   * full-height transcript beside a readable description did not fit. It does
-   * now, because only one of them is ever drawn — the shut one is not on the
-   * sheet at all (see `.ytfree-sheet-reading`), so whichever you are reading
-   * gets the whole column and the cap has nothing left to protect.
-   */
+  .is-phone .ytfree-preview-actions {
+    grid-area: 3 / 2;
+    position: static;
+    margin-top: 8px;
+    padding-bottom: 0;
+  }
+
   .is-phone .ytfree-preview-read {
-    grid-area: 1 / 2 / 5 / 3;
+    grid-area: 4 / 2;
     min-height: 0;
+    margin-top: 8px;
   }
 
   .is-phone .ytfree-preview-read > *:first-child {
@@ -4128,21 +4109,20 @@ body.ytfree-immersive-open .ytfree-preview-close {
     border-top: none;
   }
 
-  .is-phone .ytfree-preview-actions {
-    grid-area: 5 / 1 / 6 / 3;
+  /*
+   * Reading: the tabs and the open region take the whole right-hand column,
+   * the way they take the sheet below the picture upright (#8). Tap the open
+   * tab again and the title, facts and buttons come back.
+   */
+  .is-phone .ytfree-sheet-reading .ytfree-preview-title,
+  .is-phone .ytfree-sheet-reading .ytfree-preview-facts,
+  .is-phone .ytfree-sheet-reading .ytfree-preview-actions {
+    display: none;
   }
 
-  /*
-   * Still capped, and much lower than portrait's 42vh — this is the number the
-   * whole left column is spent on. Half the width of a phone held sideways is
-   * 16:9 of 420 points, which is 60% of the screen's height on its own: at
-   * anything above about a quarter of the height the description's row is left
-   * with single figures, and opening the description opens an empty box. A
-   * small picture with the words next to it is what landscape is for; if you
-   * want the picture, fullscreen is one button away.
-   */
-  .is-phone .ytfree-preview-wrapper {
-    max-width: calc(24vh * 16 / 9);
+  .is-phone .ytfree-sheet-reading .ytfree-preview-read {
+    grid-area: 1 / 2 / 5 / 3;
+    margin-top: 0;
   }
 }
 
@@ -4608,4 +4588,1065 @@ body.ytfree-immersive-open .ytfree-preview-close {
 
 .ytfree-notice-undo {
   margin-left: 0.4em;
+}
+
+/*
+ * Our controls on the picture (Isaiah, 2026-11-27). Like the platform's: a
+ * dark scrim over the video with white controls on it, hidden until the
+ * picture is tapped. Back, Play and Forward at the exact centre; the seek row
+ * along the foot. The purple progress line steps aside for the seek row, and
+ * the bar's own Back/Play/Forward do too, so nothing is there twice.
+ */
+.ytfree-transport {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
+}
+
+.ytfree-transport.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms ease;
+}
+
+.ytfree-transport-row {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.ytfree-transport-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  --icon-size: 36px;
+}
+
+.ytfree-transport-btn .svg-icon {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.ytfree-transport-btn.ytfree-transport-play {
+  width: 72px;
+  height: 72px;
+  --icon-size: 52px;
+}
+
+.ytfree-seekrow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 8px;
+  color: #fff;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.ytfree-seekrow .ytfree-seekrow-range {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #fff 0,
+    #fff var(--ytfree-seek-fill, 0%),
+    rgba(255, 255, 255, 0.35) var(--ytfree-seek-fill, 0%)
+  );
+}
+
+.is-youtube .ytfree-transport {
+  display: none;
+}
+
+.ytfree-own-transport .ytfree-progress,
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-back,
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-play,
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-forward {
+  display: none;
+}
+
+.ytfree-own-transport.is-transport-shown .ytfree-poster-play {
+  visibility: hidden;
+}
+
+@media (max-width: 460px) {
+  .ytfree-own-transport .ytfree-controls {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    min-height: 0;
+  }
+
+  .ytfree-own-transport .ytfree-controls-break {
+    display: none;
+  }
+
+  .ytfree-own-transport .ytfree-controls .ytfree-btn-hub {
+    position: static;
+  }
+
+  .ytfree-own-transport .ytfree-controls > .ytfree-side-left:not(.ytfree-btn-hub),
+  .ytfree-own-transport .ytfree-controls > .ytfree-side-right {
+    margin-top: 0;
+  }
+}
+
+/*
+ * Cinema buttons are flat. Obsidian paints every `button` with its own fill
+ * and shadow (`button:not(.clickable-icon)`, and `.mobile-tap` while a finger
+ * is down), which outranks a single class, so these restate the surface at a
+ * specificity that wins in every state.
+ */
+.ytfree-card-actions button.ytfree-card-act,
+.ytfree-hub-filters button.ytfree-hub-filter {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.ytfree-hub-filters button.ytfree-hub-filter.is-active {
+  background-color: var(--text-normal);
+}
+
+.ytfree-transport button.ytfree-transport-btn,
+.ytfree-transport button.ytfree-transport-btn:hover,
+.ytfree-transport button.ytfree-transport-btn.mobile-tap {
+  background-color: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-card-actions button.ytfree-card-act:hover,
+  .ytfree-hub-filters button.ytfree-hub-filter:not(.is-active):hover {
+    background-color: var(--background-modifier-hover);
+  }
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-status {
+  padding-inline: 16px;
+}
+
+/* ----------------------------------------------------- Cinema: Preview ---
+ *
+ * Description | Transcript are tabs: one fixed row at the top of the reading
+ * region, both always drawn, the open one underlined. The sections under the
+ * row are only their bodies. On a phone the row stays directly under the
+ * picture (#8) and the title, facts and buttons give way while you read; on a
+ * wide window the sheet is text on the left and the picture on the right
+ * (#133), 32px margins, columns at 5:7 and 32px apart.
+ */
+.ytfree-preview-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  flex: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ytfree-preview-tabs button.ytfree-preview-disclose,
+.ytfree-preview-tabs button.ytfree-preview-transcript-head {
+  justify-content: center;
+  height: 40px;
+  padding: 0 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.ytfree-preview-tabs button.ytfree-preview-disclose[aria-expanded="true"],
+.ytfree-preview-tabs button.ytfree-preview-transcript-head[aria-expanded="true"] {
+  border-bottom-color: var(--text-normal);
+  color: var(--text-normal);
+}
+
+.ytfree-preview-tabs .ytfree-preview-disclose-label,
+.ytfree-preview-tabs .ytfree-preview-transcript-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ytfree-preview-tabs .ytfree-preview-disclose-chevron,
+.ytfree-preview-tabs .ytfree-preview-transcript-chevron {
+  display: none;
+}
+
+.ytfree-preview-read .ytfree-preview-describe,
+.ytfree-preview-read .ytfree-preview-transcript {
+  margin-top: 0;
+  border-top: none;
+}
+
+.ytfree-preview-read .ytfree-preview-describe.is-open .ytfree-preview-description,
+.ytfree-preview-read .ytfree-preview-transcript.is-open .ytfree-preview-transcript-body {
+  margin-top: 8px;
+}
+
+/* The whole title, always: no ellipsis in any orientation. */
+.ytfree-preview-modal .ytfree-preview-title {
+  min-height: 0;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  font-weight: var(--font-semibold);
+}
+
+.ytfree-preview-modal .ytfree-preview-actions {
+  grid-auto-rows: 56px;
+  gap: 0;
+}
+
+/* The phone's reading box is a column now: the tab row, then the open body. */
+.is-phone .ytfree-preview-modal .ytfree-preview-read {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1000px) {
+  body:not(.is-mobile) .ytfree-preview-modal .modal-content {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "title player"
+      "facts player"
+      "actions player"
+      "read player";
+    gap: 24px 32px;
+    /* With the modal's own 16px, 32px from every edge. */
+    padding: 16px;
+  }
+
+  body:not(.is-mobile) .ytfree-preview-modal .ytfree-preview-player {
+    grid-area: player;
+    align-self: start;
+    margin: 0;
+    padding: 0;
+  }
+
+  body:not(.is-mobile) .ytfree-preview-modal .ytfree-preview-title {
+    grid-area: title;
+    font-size: 22px;
+  }
+
+  body:not(.is-mobile) .ytfree-preview-modal .ytfree-preview-facts {
+    grid-area: facts;
+    margin-top: -16px;
+  }
+
+  body:not(.is-mobile) .ytfree-preview-modal .ytfree-preview-actions {
+    grid-area: actions;
+    padding-top: 0;
+  }
+
+  body:not(.is-mobile) .ytfree-preview-modal .ytfree-preview-read {
+    grid-area: read;
+    min-height: 0;
+  }
+
+  body:not(.is-mobile) .ytfree-preview-modal .ytfree-preview-wrapper {
+    max-width: none;
+  }
+}
+
+/* Flat rows: Obsidian's button fill and shadow otherwise box every paragraph. */
+.ytfree-preview-transcript-body button.ytfree-preview-cue {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.ytfree-preview-transcript-body button.ytfree-preview-cue.is-now {
+  background-color: var(--background-modifier-active-hover);
+}
+
+/*
+ * Desktop hub: one scrolling column (Isaiah's spike, 2026-11-27).
+ *
+ * Each card is the picture on the left with its four actions directly under
+ * it, and the whole title to the right. The actions sit at the same distance
+ * from the top of every card whatever the title does, so a cursor left on
+ * Remove is on Remove for the next video too. The title column takes as many
+ * lines as it needs without moving them.
+ */
+.ytfree-hub:not(.ytfree-phone) .ytfree-hub-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 880px;
+  gap: 8px;
+}
+
+.ytfree-hub:not(.ytfree-phone) .ytfree-hub-card:not(.ytfree-hub-hidden-row) {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "thumb text"
+    "actions text";
+  gap: 8px 24px;
+  align-items: start;
+}
+
+.ytfree-hub:not(.ytfree-phone) .ytfree-hub-card:not(.ytfree-hub-hidden-row) > .ytfree-hub-thumb {
+  grid-area: thumb;
+}
+
+.ytfree-hub:not(.ytfree-phone) .ytfree-hub-card:not(.ytfree-hub-hidden-row) > .ytfree-hub-meta {
+  grid-area: text;
+  padding-top: 4px;
+}
+
+.ytfree-hub:not(.ytfree-phone) .ytfree-hub-card:not(.ytfree-hub-hidden-row) > .ytfree-card-actions {
+  grid-area: actions;
+}
+
+.ytfree-hub:not(.ytfree-phone) .ytfree-hub-card .ytfree-hub-title {
+  font-size: var(--font-ui-large);
+}
+
+.ytfree-seekrow .ytfree-seekrow-range::-webkit-slider-runnable-track {
+  height: 4px;
+}
+
+.ytfree-seekrow .ytfree-seekrow-range::-webkit-slider-thumb {
+  top: -5px;
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/*
+ * The bar with our controls: three tools, the speed, three tools — the speed
+ * at the exact centre whatever its value, and a missing tool (no Collapse on a
+ * desktop) leaves its cell empty rather than sliding the speed off centre.
+ * Hub lives in the strip below now.
+ */
+.ytfree-own-transport .ytfree-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 72px repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  gap: 0;
+  min-height: 0;
+  padding: 4px;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-controls-break {
+  display: none;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn,
+.ytfree-own-transport .ytfree-controls > .ytfree-speed {
+  grid-row: 1;
+  margin: 0;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-pip {
+  grid-column: 1;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-fullscreen {
+  grid-column: 2;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-youtube {
+  grid-column: 3;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-speed {
+  grid-column: 4;
+  width: 72px;
+  text-align: center;
+  text-align-last: center;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-collapse {
+  grid-column: 5;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-share {
+  grid-column: 6;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-panel {
+  grid-column: 7;
+}
+
+/* Hub, the note's sections and This moment: icon over label, no outline. */
+.ytfree-sections.ytfree-strip {
+  grid-template-columns: repeat(var(--ytfree-strip-count, 5), minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+}
+
+.ytfree-strip button.ytfree-strip-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 2px;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.ytfree-strip-icon {
+  display: flex;
+  --icon-size: 22px;
+}
+
+.ytfree-strip-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ytfree-strip button.ytfree-strip-btn.is-on {
+  color: var(--text-accent);
+}
+
+/* The way back after a jump: over the foot of the picture, above the seek row. */
+.ytfree-jumpback {
+  position: absolute;
+  left: 50%;
+  bottom: 48px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
+}
+
+.ytfree-jumpback.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms ease;
+}
+
+.ytfree-jumpback button.ytfree-jumpback-go,
+.ytfree-jumpback button.ytfree-jumpback-close {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  border: none;
+  border-radius: 999px;
+  background-color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  color: #111;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.ytfree-jumpback button.ytfree-jumpback-go {
+  padding: 0 16px 0 12px;
+}
+
+.ytfree-jumpback button.ytfree-jumpback-close {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+
+.ytfree-jumpback-icon {
+  display: flex;
+  --icon-size: 18px;
+}
+
+.ytfree-jumpback button .svg-icon {
+  color: #111;
+}
+
+/*
+ * With our controls, the bar and the strip are one grey surface under the
+ * picture: edge to edge, square, nothing between them (Isaiah, 2026-11-27).
+ */
+.ytfree-own-transport .ytfree-controls,
+.ytfree-own-transport .ytfree-sections,
+.ytfree-docked.ytfree-own-transport .ytfree-controls,
+.ytfree-docked.ytfree-own-transport .ytfree-sections {
+  margin: 0;
+  border-radius: 0;
+  background: var(--background-secondary);
+}
+
+.ytfree-wrapper.ytfree-own-transport {
+  gap: 0;
+}
+
+/* Seven equal cells, the speed in the middle one like any other tool. */
+.ytfree-own-transport .ytfree-controls {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 4px 0;
+}
+
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed {
+  width: 100%;
+  max-width: 40px;
+  height: 40px;
+  padding: 0;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Four characters ("1.25×") close up rather than widen the cell. */
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed.is-long {
+  letter-spacing: -0.04em;
+}
+
+/* Labels stay centred under their icons, even when one only just fits. */
+.ytfree-strip button.ytfree-strip-btn .ytfree-strip-label {
+  text-align: center;
+}
+
+/* The channel row joins the same grey block, edge to edge. */
+.ytfree-own-transport .ytfree-channel-row,
+.ytfree-docked.ytfree-own-transport .ytfree-channel-row {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 0;
+}
+
+/* Double-tap skip: "−10s" / "+20s" on the side that was tapped. */
+.ytfree-tapseek {
+  position: absolute;
+  top: 50%;
+  z-index: 4;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.ytfree-tapseek.is-left {
+  left: 16px;
+}
+
+.ytfree-tapseek.is-right {
+  right: 16px;
+}
+
+.ytfree-tapseek.is-shown {
+  opacity: 1;
+}
+
+/* Press and hold: playing at 2x until you let go. */
+.ytfree-hold2x {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 4;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ytfree-hold2x.is-shown {
+  opacity: 1;
+}
+
+.ytfree-own-transport .ytfree-stage,
+.ytfree-own-transport .ytfree-media {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/*
+ * YouTube's layout (Isaiah, 2026-12-06). The tools ride on the top of the
+ * picture and come and go with the transport; Fullscreen ends the seek row.
+ */
+.ytfree-transport-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+}
+
+.ytfree-transport-top-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ytfree-transport-top button.ytfree-btn,
+.ytfree-seekrow button.ytfree-btn,
+.ytfree-transport-top button.ytfree-btn:hover,
+.ytfree-seekrow button.ytfree-btn:hover {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: #fff;
+  --icon-size: 22px;
+}
+
+/* Obsidian's select keeps 12px + 30px of padding and its arrow image for a
+   dropdown; at 52px that left no room for "1.25×" (Isaiah, 2026-12-06). */
+.ytfree-transport-top select.ytfree-speed,
+.ytfree-transport-top select.ytfree-speed:hover {
+  width: 56px;
+  height: 32px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 999px;
+  background-color: rgba(0, 0, 0, 0.35);
+  background-image: none;
+  box-shadow: none;
+  color: #fff;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: center;
+  text-align-last: center;
+}
+
+.ytfree-layout-top .ytfree-seekrow {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding-right: 4px;
+}
+
+.ytfree-own-transport.ytfree-layout-top .ytfree-controls {
+  min-height: 0;
+  padding: 0;
+}
+
+.ytfree-layout-top .ytfree-hold2x {
+  top: 56px;
+}
+
+/* A vertical swipe on the picture is a gesture now (full screen / fold),
+   not a scroll; the note below scrolls as before. */
+.ytfree-own-transport .ytfree-stage,
+.ytfree-own-transport .ytfree-media {
+  touch-action: none;
+}
+
+/* The bar under the picture holds only the real HD toggle. With a strip, the
+   strip's "Our player" is the way back and the toggle never shows; without
+   one (no note sections), the toggle shows only while YouTube's player is up. */
+.ytfree-strip-back .ytfree-controls > .ytfree-btn-youtube,
+.ytfree-layout-top:not(.is-youtube) .ytfree-controls > .ytfree-btn-youtube {
+  display: none;
+}
+
+/* While YouTube's player is up, the strip's Hub slot is "Our player". */
+.ytfree-strip button.ytfree-strip-btn.ytfree-strip-ours {
+  display: none;
+}
+
+.ytfree-strip-back.is-youtube .ytfree-strip .ytfree-btn-hub {
+  display: none;
+}
+
+.ytfree-strip-back.is-youtube .ytfree-strip button.ytfree-strip-btn.ytfree-strip-ours {
+  display: flex;
+  color: var(--text-accent);
+}
+
+/*
+ * Phone hub, compact (Isaiah, 2026-11-27: "you can basically only see one
+ * video at a time"). Each card is a row: the picture on the left at 144px,
+ * the whole title and the channel beside it, and the four actions in a
+ * shorter row under both. About five videos to a screen instead of one.
+ */
+.ytfree-hub.ytfree-phone .ytfree-hub-grid {
+  gap: 0;
+  padding: 0;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-card:not(.ytfree-hub-hidden-row) {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  grid-template-areas:
+    "thumb text"
+    "actions actions";
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 0 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-card:not(.ytfree-hub-hidden-row) > .ytfree-hub-thumb {
+  grid-area: thumb;
+  border-radius: 8px;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-card:not(.ytfree-hub-hidden-row) > .ytfree-hub-meta {
+  grid-area: text;
+  display: block;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-card:not(.ytfree-hub-hidden-row) > .ytfree-card-actions {
+  grid-area: actions;
+  grid-auto-rows: 44px;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-byline .ytfree-hub-avatar {
+  display: none;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-card .ytfree-hub-title {
+  font-size: var(--font-ui-small);
+  line-height: 1.3;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-card .ytfree-hub-sub {
+  margin-top: 4px;
+  font-size: var(--font-ui-smaller);
+}
+
+.ytfree-hub.ytfree-phone .ytfree-card-actions .ytfree-card-icon {
+  --icon-size: 18px;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-card-actions .ytfree-card-label {
+  font-size: 11px;
+}
+
+/* The header: one row. Search YouTube is its icon alone here. */
+.ytfree-hub.ytfree-phone .ytfree-hub-browse-label {
+  display: none;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-search {
+  display: none;
+}
+
+.ytfree-hub.ytfree-phone.ytfree-hub-filtering .ytfree-hub-search {
+  display: flex;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-pills {
+  padding: 8px 16px;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-filter {
+  height: 28px;
+  padding: 0 12px;
+}
+
+.ytfree-hub.ytfree-phone.ytfree-hub-filtering .ytfree-hub-filter-toggle {
+  color: var(--text-accent);
+}
+
+/*
+ * Scrolled down: only the header row stays. The filter box, the pills and the
+ * count float over the top of the list (which starts its first card under
+ * them, by the block's measured height) and slide up behind the header. A
+ * slide, not `display: none`: folding must not change the list's size, or the
+ * list's end moves, the browser pulls the scroll back, and that reads as
+ * scrolling up — the bounce at the bottom (see src/fold.ts).
+ */
+.ytfree-hub.ytfree-phone .ytfree-hub-body {
+  overflow: hidden;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-fold {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  background: var(--background-primary);
+  transform: translateY(0);
+  transition: transform 200ms ease-out, visibility 0s linear 0s;
+}
+
+.ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-fold {
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition: transform 200ms ease-in, visibility 0s linear 200ms;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-list {
+  padding-top: var(--ytfree-fold-height, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytfree-hub.ytfree-phone .ytfree-hub-fold,
+  .ytfree-hub.ytfree-phone.ytfree-hub-compact .ytfree-hub-fold {
+    transition: none;
+  }
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-browse-button {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+/*
+ * Collapsed in the top-row layout, the top row folds away with the picture,
+ * so a full-width "Show video" row stands where the picture was. Not for the
+ * keyboard's collapse, which undoes itself.
+ */
+.ytfree-unfold {
+  display: none;
+}
+
+.ytfree-layout-top.is-collapsed:not(.is-collapsed-keyboard) > button.ytfree-unfold,
+.ytfree-layout-top.is-collapsed:not(.is-collapsed-keyboard) > button.ytfree-unfold:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: var(--background-secondary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  --icon-size: 18px;
+}
+
+.ytfree-unfold-icon {
+  display: flex;
+}
+
+/* ------------------------------------------------------------------ Send feedback
+   docs/V1-SCOPE-FEEDBACK.md. The hub's link sits at the foot of the channel
+   list; the screen is an ordinary modal. */
+
+.ytfree-hub-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  width: 100%;
+  min-height: 36px;
+  margin-top: var(--size-4-3);
+  padding: 0 var(--size-4-2);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-feedback {
+  min-height: 44px;
+}
+
+.ytfree-hub-feedback-icon {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-hub-feedback:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+.ytfree-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-4);
+}
+
+.ytfree-feedback-intro {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* Three equal tiles in one row, icon over a one-word label. */
+.ytfree-feedback-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback .ytfree-feedback-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-1);
+  height: auto;
+  min-height: 64px;
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+}
+
+.ytfree-feedback-kind-icon {
+  display: inline-flex;
+}
+
+.ytfree-feedback .ytfree-feedback-kind.is-active {
+  border-color: var(--interactive-accent);
+  background: hsla(var(--interactive-accent-hsl), 0.12);
+  color: var(--text-accent);
+}
+
+.ytfree-feedback-text {
+  display: block;
+  width: 100%;
+  min-height: 7.5em;
+  resize: vertical;
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+}
+
+.ytfree-feedback-card {
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.ytfree-feedback-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+}
+
+.ytfree-feedback-card-title {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.ytfree-feedback-info {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+
+.ytfree-feedback-info-line {
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback-info-key {
+  flex: 0 0 auto;
+  min-width: 6.5em;
+  color: var(--text-faint);
+}
+
+.ytfree-feedback-info-value {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ytfree-feedback-note {
+  margin-top: var(--size-4-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.ytfree-feedback-card.is-off .ytfree-feedback-info {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+.ytfree-feedback-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+
+.ytfree-feedback-buttons button {
+  width: 100%;
+  min-height: 44px;
+}
+
+.ytfree-feedback-public {
+  margin-bottom: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+}
+
+.ytfree-feedback-others {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--size-4-2);
+}
+
+.ytfree-feedback .ytfree-feedback-secondary {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ytfree-feedback .ytfree-feedback-secondary:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+@media (min-width: 600px) {
+  .ytfree-feedback-modal {
+    width: min(520px, 92vw);
+  }
 }

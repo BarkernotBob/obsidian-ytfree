@@ -1,0 +1,20 @@
+name: Idea
+description: Suggest something YouTube for You could do.
+title: "[Idea] "
+labels: ["enhancement", "user-report"]
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: What's the idea?
+      description: What you'd like it to do, and when you'd use it.
+    validations:
+      required: true
+  - type: textarea
+    id: app-info
+    attributes:
+      label: App info
+      description: Filled in by the plugin. Optional.
+      render: text
+    validations:
+      required: false

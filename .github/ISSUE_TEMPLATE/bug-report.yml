@@ -1,0 +1,20 @@
+name: Bug report
+description: Something in YouTube for You isn't working. Sent from the plugin's "Send feedback" screen, or filled in here.
+title: "[Bug] "
+labels: ["bug", "user-report"]
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Drag screenshots or a screen recording in here.
+    validations:
+      required: true
+  - type: textarea
+    id: app-info
+    attributes:
+      label: App info
+      description: Filled in by the plugin. Otherwise, your plugin version, Obsidian version and device. For playback problems, Settings → YouTube for You → Advanced → Debug log can help.
+      render: text
+    validations:
+      required: false

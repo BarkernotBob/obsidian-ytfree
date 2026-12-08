@@ -15,6 +15,8 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. #150 start blip (branch `claude/project-thread-u7q4md`): first Play waits up to 5 s for HD, hls.js
+   starts at the resume position. Needs Isaiah's phone test (docs/V1-SCOPE-START-ONCE.md).
 1. 0.2.2 is out and the store scan shows 0 warnings (Caution label gone). Remaining scan
    "Recommendations": `display`/`setDynamicTooltip`/`setWarning` (kept for Obsidian < 1.13,
    Isaiah's choice), `virtual-loader` `timeout`, and the Vault enumeration / Clipboard /
@@ -27,10 +29,18 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 4. Alerts tap-through (2026-12-04): ntfy `Click` header opens the video in the plugin
    (`obsidian://ytfree?url=…`) or the hub for several; addendum in docs/V1-SCOPE-NOTIFICATIONS.md.
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
-5. #160 (nightly, 2026-12-07): the Web Clipper template escapes description hashtags (`\#shorts`),
-   same rule as #159. Rendered through the clipper's real engine (Knap 0.6.0); Isaiah re-imports the
-   template and clips one video to confirm in the browser.
-6. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
+   `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
+   (2026-11-27) and the YouTube-style top row (2026-12-06); both are the only layout now, the
+   spike switches are gone. Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP.
+   Desktop hub one column vs grid: Isaiah undecided (one column is what's built).
+   Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`.
+5a. Preview sideways on a phone (docs/V1-SCOPE-PREVIEW-LANDSCAPE.md): player left at full height,
+   the rest on the right. Harness: `node scripts/preview-landscape-harness.mjs`.
+6. In-plugin feedback / bug reports (docs/V1-SCOPE-FEEDBACK.md, PR #145): Isaiah said go
+   2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
+6a. #160 (nightly): Web Clipper template escapes description hashtags (`\#shorts`), as #159.
+   Isaiah re-imports the template and clips one video to confirm.
 7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
