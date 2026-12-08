@@ -39,6 +39,8 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    the rest on the right. Harness: `node scripts/preview-landscape-harness.mjs`.
 6. In-plugin feedback / bug reports (docs/V1-SCOPE-FEEDBACK.md, PR #145): Isaiah said go
    2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
+6a. #160 (nightly): Web Clipper template escapes description hashtags (`\#shorts`), as #159.
+   Isaiah re-imports the template and clips one video to confirm.
 7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
