@@ -1482,7 +1482,9 @@ export default class YtFreePlugin extends Plugin {
       );
     }
 
-    if (removed > 0) {
+    // An automatic sweep is silent (Isaiah asked for no notice; each removal
+    // is still logged above). Running the command by hand still reports.
+    if (removed > 0 && !quiet) {
       new Notice(
         `YouTube for You: moved ${removed} watched video note${removed === 1 ? "" : "s"} with nothing written in ${removed === 1 ? "it" : "them"} to the trash.`,
       );
