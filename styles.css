@@ -4506,20 +4506,43 @@ body.ytfree-immersive-open .ytfree-preview-close {
   font-weight: var(--font-semibold);
 }
 
-/* A note's channel row, under the player's controls. */
+/*
+ * The video's details at the top of its open description (Isaiah,
+ * 2026-12-13): the whole title, length and upload date, then the channel row.
+ */
+.ytfree-details-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 12px;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  font-family: var(--font-interface);
+  white-space: normal;
+  user-select: none;
+}
+
+.ytfree-details-title {
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: 1.3;
+}
+
+.ytfree-details-facts {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The channel row, inside the card. */
 .ytfree-channel-row {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-top: 4px;
-  padding: 4px 4px 4px 8px;
-  border-radius: var(--radius-m);
-  background: var(--background-secondary);
   box-sizing: border-box;
-}
-
-.ytfree-docked .ytfree-channel-row {
-  margin: 4px 12px 0;
 }
 
 .ytfree-channel-row-open {
@@ -4679,10 +4702,15 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-.ytfree-own-transport .ytfree-progress,
 .ytfree-own-transport .ytfree-controls > .ytfree-btn-back,
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-play,
 .ytfree-own-transport .ytfree-controls > .ytfree-btn-forward {
+  display: none;
+}
+
+/* The purple line stays on the picture until a tap brings up the seek row,
+   which is the same answer drawn bigger (Isaiah, 2026-12-13). */
+.ytfree-own-transport.is-transport-shown .ytfree-progress,
+.is-youtube .ytfree-progress {
   display: none;
 }
 
@@ -4939,19 +4967,20 @@ body.ytfree-immersive-open .ytfree-preview-close {
 }
 
 /*
- * The bar with our controls: three tools, the speed, three tools — the speed
- * at the exact centre whatever its value, and a missing tool (no Collapse on a
- * desktop) leaves its cell empty rather than sliding the speed off centre.
- * Hub lives in the strip below now.
+ * The row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
+ * the left, Play in the middle cell, Share, Options and Hub on the right. Seven
+ * equal cells, so Play is at the exact centre whatever is missing (no Collapse
+ * on a desktop leaves its cell empty). The real YouTube toggle shares Play's
+ * cell and shows only while YouTube's player is up, as the way back.
  */
 .ytfree-own-transport .ytfree-controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 72px repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   justify-items: center;
   align-items: center;
   gap: 0;
   min-height: 0;
-  padding: 4px;
+  padding: 4px 0;
 }
 
 .ytfree-own-transport .ytfree-controls > .ytfree-controls-break {
@@ -4964,35 +4993,109 @@ body.ytfree-immersive-open .ytfree-preview-close {
   margin: 0;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-pip {
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-collapse {
   grid-column: 1;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-fullscreen {
+.ytfree-own-transport .ytfree-controls > .ytfree-speed {
   grid-column: 2;
 }
 
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-play,
 .ytfree-own-transport .ytfree-controls > .ytfree-btn-youtube {
-  grid-column: 3;
-}
-
-.ytfree-own-transport .ytfree-controls > .ytfree-speed {
   grid-column: 4;
-  width: 72px;
-  text-align: center;
-  text-align-last: center;
-}
-
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-collapse {
-  grid-column: 5;
 }
 
 .ytfree-own-transport .ytfree-controls > .ytfree-btn-share {
-  grid-column: 6;
+  grid-column: 5;
 }
 
 .ytfree-own-transport .ytfree-controls > .ytfree-btn-panel {
+  grid-column: 6;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-hub {
   grid-column: 7;
+}
+
+/* Play: the one round, filled button, so the eye finds it first. */
+.ytfree-own-transport .ytfree-controls > button.ytfree-btn-play,
+.ytfree-own-transport .ytfree-controls > button.ytfree-btn-play:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--interactive-accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+  --icon-size: 22px;
+}
+
+.ytfree-own-transport .ytfree-controls > button.ytfree-btn-play .svg-icon {
+  color: var(--text-on-accent);
+}
+
+.ytfree-layout-row:not(.is-youtube) .ytfree-controls > .ytfree-btn-youtube {
+  display: none;
+}
+
+/* Collapsed by the reader: a slim seek bar under the row, because the seek
+   row went with the picture. */
+.ytfree-controls > .ytfree-rowseek {
+  display: none;
+}
+
+/* The note's own title is the file name, and the card in the description has
+   the whole title: on a video note it gives its height back (2026-12-13). */
+.ytfree-has-docked .inline-title {
+  display: none;
+}
+
+/* Room to open a short note just below its Properties (see
+   `scrollPastProperties`): zero unless the note was too short to scroll. */
+.ytfree-has-docked .cm-sizer::after,
+.ytfree-has-docked .markdown-preview-sizer::after {
+  content: "";
+  display: block;
+  height: var(--ytfree-open-room, 0px);
+}
+
+.ytfree-layout-row.is-collapsed:not(.is-collapsed-keyboard) .ytfree-controls > .ytfree-rowseek {
+  display: block;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: calc(100% - 24px);
+  height: 4px;
+  margin: 4px 12px 8px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--interactive-accent) 0,
+    var(--interactive-accent) var(--ytfree-seek-fill, 0%),
+    var(--background-modifier-border) var(--ytfree-seek-fill, 0%)
+  );
+}
+
+.ytfree-controls > .ytfree-rowseek::-webkit-slider-runnable-track {
+  height: 4px;
+}
+
+.ytfree-controls > .ytfree-rowseek::-webkit-slider-thumb {
+  top: -5px;
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+
+/* The Options row for YouTube's player hides where the bar would have hidden
+   the old HD button. */
+.ytfree-panel .ytfree-panel-row.is-hidden {
+  display: none;
 }
 
 /* Hub, the note's sections and This moment: icon over label, no outline. */
@@ -5107,19 +5210,24 @@ body.ytfree-immersive-open .ytfree-preview-close {
   gap: 0;
 }
 
-/* Seven equal cells, the speed in the middle one like any other tool. */
-.ytfree-own-transport .ytfree-controls {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding: 4px 0;
-}
-
-.ytfree-own-transport .ytfree-controls > select.ytfree-speed {
+/* The speed: a pill that fits "1.25×". Obsidian's select keeps 12px + 30px of
+   padding and an arrow image, which left no room for it (2026-12-06). */
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed,
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed:hover {
   width: 100%;
-  max-width: 40px;
-  height: 40px;
-  padding: 0;
+  max-width: 56px;
+  height: 32px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 999px;
+  background-color: var(--background-modifier-hover);
+  background-image: none;
+  box-shadow: none;
   letter-spacing: 0;
+  font-size: var(--font-ui-small);
   font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-align-last: center;
 }
 
 /* Four characters ("1.25×") close up rather than widen the cell. */
@@ -5130,14 +5238,6 @@ body.ytfree-immersive-open .ytfree-preview-close {
 /* Labels stay centred under their icons, even when one only just fits. */
 .ytfree-strip button.ytfree-strip-btn .ytfree-strip-label {
   text-align: center;
-}
-
-/* The channel row joins the same grey block, edge to edge. */
-.ytfree-own-transport .ytfree-channel-row,
-.ytfree-docked.ytfree-own-transport .ytfree-channel-row {
-  margin: 0;
-  padding: 4px 12px;
-  border-radius: 0;
 }
 
 /* Double-tap skip: "−10s" / "+20s" on the side that was tapped. */
@@ -5198,8 +5298,9 @@ body.ytfree-immersive-open .ytfree-preview-close {
 }
 
 /*
- * YouTube's layout (Isaiah, 2026-12-06). The tools ride on the top of the
- * picture and come and go with the transport; Fullscreen ends the seek row.
+ * On the picture, with a tap (Isaiah, 2026-12-13): Back 10 and Forward 10 at
+ * the centre (Play is on the row under the picture), Picture-in-Picture in the
+ * top-right corner, and Fullscreen at the end of the seek row.
  */
 .ytfree-transport-top {
   position: absolute;
@@ -5207,15 +5308,9 @@ body.ytfree-immersive-open .ytfree-preview-close {
   left: 0;
   right: 0;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   padding: 4px 8px;
-}
-
-.ytfree-transport-top-side {
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .ytfree-transport-top button.ytfree-btn,
@@ -5231,39 +5326,31 @@ body.ytfree-immersive-open .ytfree-preview-close {
   --icon-size: 22px;
 }
 
-/* Obsidian's select keeps 12px + 30px of padding and its arrow image for a
-   dropdown; at 52px that left no room for "1.25×" (Isaiah, 2026-12-06). */
-.ytfree-transport-top select.ytfree-speed,
-.ytfree-transport-top select.ytfree-speed:hover {
-  width: 56px;
-  height: 32px;
-  margin: 0;
-  padding: 0 4px;
-  border: none;
-  border-radius: 999px;
-  background-color: rgba(0, 0, 0, 0.35);
-  background-image: none;
-  box-shadow: none;
-  color: #fff;
-  font-size: var(--font-ui-small);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  text-align: center;
-  text-align-last: center;
+.ytfree-layout-row .ytfree-transport button.ytfree-transport-play {
+  display: none;
 }
 
-.ytfree-layout-top .ytfree-seekrow {
+.ytfree-layout-row .ytfree-transport-row {
+  gap: 64px;
+}
+
+/* The plugin's own fullscreen is the picture alone, as YouTube's is: the row
+   goes, and Play comes back to the centre of the controls on the picture. */
+.ytfree-layout-row.is-immersive .ytfree-controls {
+  display: none;
+}
+
+.ytfree-layout-row.is-immersive .ytfree-transport button.ytfree-transport-play {
+  display: flex;
+}
+
+.ytfree-layout-row.is-immersive .ytfree-transport-row {
+  gap: 32px;
+}
+
+.ytfree-layout-row .ytfree-seekrow {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   padding-right: 4px;
-}
-
-.ytfree-own-transport.ytfree-layout-top .ytfree-controls {
-  min-height: 0;
-  padding: 0;
-}
-
-.ytfree-layout-top .ytfree-hold2x {
-  top: 56px;
 }
 
 /* A vertical swipe on the picture is a gesture now (full screen / fold),
@@ -5271,28 +5358,6 @@ body.ytfree-immersive-open .ytfree-preview-close {
 .ytfree-own-transport .ytfree-stage,
 .ytfree-own-transport .ytfree-media {
   touch-action: none;
-}
-
-/* The bar under the picture holds only the real HD toggle. With a strip, the
-   strip's "Our player" is the way back and the toggle never shows; without
-   one (no note sections), the toggle shows only while YouTube's player is up. */
-.ytfree-strip-back .ytfree-controls > .ytfree-btn-youtube,
-.ytfree-layout-top:not(.is-youtube) .ytfree-controls > .ytfree-btn-youtube {
-  display: none;
-}
-
-/* While YouTube's player is up, the strip's Hub slot is "Our player". */
-.ytfree-strip button.ytfree-strip-btn.ytfree-strip-ours {
-  display: none;
-}
-
-.ytfree-strip-back.is-youtube .ytfree-strip .ytfree-btn-hub {
-  display: none;
-}
-
-.ytfree-strip-back.is-youtube .ytfree-strip button.ytfree-strip-btn.ytfree-strip-ours {
-  display: flex;
-  color: var(--text-accent);
 }
 
 /*
@@ -5425,39 +5490,6 @@ body.ytfree-immersive-open .ytfree-preview-close {
   width: 40px;
   padding: 0;
   justify-content: center;
-}
-
-/*
- * Collapsed in the top-row layout, the top row folds away with the picture,
- * so a full-width "Show video" row stands where the picture was. Not for the
- * keyboard's collapse, which undoes itself.
- */
-.ytfree-unfold {
-  display: none;
-}
-
-.ytfree-layout-top.is-collapsed:not(.is-collapsed-keyboard) > button.ytfree-unfold,
-.ytfree-layout-top.is-collapsed:not(.is-collapsed-keyboard) > button.ytfree-unfold:hover {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background-color: var(--background-secondary);
-  box-shadow: none;
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
-  --icon-size: 18px;
-}
-
-.ytfree-unfold-icon {
-  display: flex;
 }
 
 /* ------------------------------------------------------------------ Send feedback

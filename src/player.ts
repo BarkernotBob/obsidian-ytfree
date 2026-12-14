@@ -441,6 +441,8 @@ export class YtFreePlayer {
   /** YouTube's player is there because our stream could not play (#43), not picked. */
   private ytFallback = false;
   private ytToggle: HTMLButtonElement | null = null;
+  /** The Options switch that stands for `ytToggle` (2026-12-13). */
+  private ytSwitch: HTMLElement | null = null;
   /** Last report from YouTube's player, for progress and watch time. */
   private ytLast: { at: number; playing: boolean } | null = null;
   private ytDuration = 0;
@@ -645,7 +647,7 @@ export class YtFreePlayer {
     }
 
     this.buildControls();
-    if (options.ownTransport) this.moveToolsToTopRow();
+    if (options.ownTransport) this.layoutRow();
     this.trackSmartSpeed();
 
     // Native error path (direct mp4, and some HLS failures).
@@ -1337,6 +1339,7 @@ export class YtFreePlayer {
       this.panelBtn.setAttribute("aria-expanded", "false");
       this.buildQuickPanel(bar, this.options.quick);
       this.paintSmart();
+      this.paintYouTubeToggle();
     }
 
     if (this.options.ownTransport) this.buildStrip();
@@ -1692,61 +1695,78 @@ export class YtFreePlayer {
   }
 
   /**
-   * YouTube's layout (Isaiah, 2026-12-06). Collapse goes to the
-   * picture's top-left, the speed and the other tools to its top-right, and
-   * Fullscreen to the end of the seek row — all of them shown and hidden with
-   * the transport. The bar itself stays in the page at no height, because the
-   * pop-out is positioned against it.
+   * One row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
+   * the left, Play in the middle, Share, Options and Hub on the right. The
+   * picture keeps only what a tap brings up — Back 10 and Forward 10 at its
+   * centre, Picture-in-Picture in its top-right corner, and the seek row with
+   * Fullscreen at its end — and the purple progress line while those are down.
+   * YouTube's player (the old HD button) is a switch in Options now.
+   *
+   * Every control stays a direct child of the bar, placed by CSS: the store
+   * scan flags `display: contents` wrappers (0.2.2).
    */
-  private moveToolsToTopRow(): void {
+  private layoutRow(): void {
     const layer = this.transportLayer;
     const seek = this.seekRowEl;
     const bar = this.container.querySelector<HTMLElement>(".ytfree-controls");
     if (!layer || !seek || !bar) return;
-    this.container.addClass("ytfree-layout-top");
-    const top = layer.createDiv({ cls: "ytfree-transport-top" });
-    const left = top.createDiv({ cls: "ytfree-transport-top-side" });
-    const right = top.createDiv({ cls: "ytfree-transport-top-side" });
+    this.container.addClass("ytfree-layout-row");
     const pick = (cls: string): HTMLElement | null => bar.querySelector<HTMLElement>(`:scope > .${cls}`);
-    const collapse = pick("ytfree-btn-collapse");
-    if (collapse) left.appendChild(collapse);
-    for (const cls of ["ytfree-speed", "ytfree-btn-pip", "ytfree-btn-share", "ytfree-btn-panel"]) {
-      const el = pick(cls);
-      if (el) right.appendChild(el);
-      // HD goes in second, as a stand-in: the real toggle stays on the bar
-      // under the picture, which is the one place still showing once
-      // YouTube's player has the picture — and the only way back from it.
-      if (cls === "ytfree-speed" && this.ytToggle && !this.ytToggle.hasClass("is-fallback-only")) {
-        const real = this.ytToggle;
-        const proxy = right.createEl("button", {
-          cls: "ytfree-btn ytfree-btn-youtube-proxy",
-          attr: { type: "button", title: real.title, "aria-label": real.title },
-        });
-        setIcon(proxy, HD_ICON);
-        proxy.addEventListener("click", () => real.click());
-      }
-    }
+
+    const top = layer.createDiv({ cls: "ytfree-transport-top" });
+    const pip = pick("ytfree-btn-pip");
+    if (pip) top.appendChild(pip);
     const full = pick("ytfree-btn-fullscreen");
     if (full) seek.appendChild(full);
-    // Collapsed, the top row folds away with the picture, so the way back is
-    // a row of its own where the picture was (Isaiah, 2026-12-06: "there's no
-    // undo"). CSS shows it only while the reader's own collapse holds.
-    if (this.options.onToggleCollapse) {
-      const unfold = this.container.createEl("button", {
-        cls: "ytfree-unfold",
-        attr: { type: "button", title: "Show the video again", "aria-label": "Show the video again" },
-      });
-      setIcon(unfold.createSpan({ cls: "ytfree-unfold-icon" }), "chevrons-down");
-      unfold.createSpan({ text: "Show video" });
-      unfold.addEventListener("click", (e) => {
-        e.preventDefault();
-        this.options.onToggleCollapse?.();
-      });
-      bar.before(unfold);
-    }
-    // Pressing any of them is using the controls, so they stay up.
+    // Pressing either is using the controls, so they stay up.
     for (const host of [top, seek]) {
       host.addEventListener("click", () => this.showTransport?.());
+    }
+
+    // Hub last on the right: the far end of the row (Isaiah, 2026-12-13). It
+    // stays showing over YouTube's player, like the way back beside Play.
+    const hub = this.options.onOpenHub;
+    if (hub) {
+      const el = bar.createEl("button", {
+        cls: "ytfree-btn ytfree-side-right ytfree-btn-hub",
+        attr: { type: "button", title: "Back to the hub", "aria-label": "Back to the hub" },
+      });
+      this.paint(el, "Hub", "layout-grid");
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        hub();
+      });
+    }
+
+    // Collapsed, the picture folds away and the row stays — with a slim seek
+    // bar under it, because the one on the picture went with the picture.
+    if (this.options.onToggleCollapse) {
+      const range = bar.createEl("input", {
+        cls: "ytfree-rowseek",
+        attr: { type: "range", min: "0", max: "1000", step: "1", value: "0", "aria-label": "Seek" },
+      });
+      let dragging = false;
+      const paint = (): void => {
+        if (dragging) return;
+        const d = this.video.duration;
+        const at = Number.isFinite(d) && d > 0 ? Math.round((this.video.currentTime / d) * 1000) : 0;
+        range.value = String(at);
+        range.style.setProperty("--ytfree-seek-fill", `${at / 10}%`);
+      };
+      for (const event of ["timeupdate", "durationchange", "seeked", "emptied", "loadedmetadata"]) {
+        this.video.addEventListener(event, paint);
+      }
+      range.addEventListener("input", () => {
+        dragging = true;
+        range.style.setProperty("--ytfree-seek-fill", `${Number(range.value) / 10}%`);
+      });
+      range.addEventListener("change", () => {
+        dragging = false;
+        const d = this.video.duration;
+        if (Number.isFinite(d) && d > 0) this.video.currentTime = (Number(range.value) / 1000) * d;
+        paint();
+      });
+      paint();
     }
   }
 
@@ -1765,16 +1785,14 @@ export class YtFreePlayer {
   }
 
   /**
-   * The row under the bar, with our controls: Hub first, then the note's
-   * sections — icon over label, no outline (Isaiah's pick,
-   * 2026-11-26). Hub moved here from the bar on 2026-11-27 so the bar's tools
-   * can sit symmetrically around the speed.
+   * The row under the bar, with our controls: the note's sections — icon over
+   * label, no outline (Isaiah's pick, 2026-11-26). Hub went back to the bar,
+   * at its right end, on 2026-12-13.
    */
   private buildStrip(): void {
     const jump = this.options.onJump;
     const moment = this.options.onJumpToMoment;
-    const hub = this.options.onOpenHub;
-    if (!jump && !hub) return;
+    if (!jump) return;
     const row = this.container.createDiv({ cls: "ytfree-sections ytfree-strip" });
     const add = (label: string, icon: string, title: string, run: () => void): HTMLButtonElement => {
       const el = row.createEl("button", {
@@ -1788,14 +1806,6 @@ export class YtFreePlayer {
       });
       return el;
     };
-    if (hub) add("Hub", "layout-grid", "Back to the hub", hub).addClass("ytfree-btn-hub");
-    // The way back from YouTube's player takes Hub's slot while it is up: the
-    // strip is outside the picture, so YouTube's player can never cover it.
-    const real = this.ytToggle;
-    if (real) {
-      this.container.addClass("ytfree-strip-back");
-      add("Our player", "undo-2", "Back to our player", () => real.click()).addClass("ytfree-strip-ours");
-    }
     if (jump) {
       const links: Array<[SectionName, string, string]> = [
         ["notes", "Notes", "pencil-line"],
@@ -1821,10 +1831,7 @@ export class YtFreePlayer {
         }
       }
     }
-    row.style.setProperty(
-      "--ytfree-strip-count",
-      String(row.querySelectorAll(":scope > button:not(.ytfree-strip-ours)").length),
-    );
+    row.style.setProperty("--ytfree-strip-count", String(row.querySelectorAll(":scope > button").length));
   }
 
   /**
@@ -2046,6 +2053,15 @@ export class YtFreePlayer {
       el.addEventListener("change", () => this.setQuality(el.value === "hd"));
       this.qualitySelect = el;
       this.paintQualityChoice();
+    }
+
+    if (this.ytToggle) {
+      // The old HD button on the bar (Isaiah, 2026-12-13: "put HD inside the
+      // more settings dropdown"). The bar keeps the real toggle, shown only
+      // while YouTube's player is up, as the way back; this switch presses it.
+      const real = this.ytToggle;
+      this.ytSwitch = toggle("YouTube's player (HD)", !!this.ytEmbed, () => real.click());
+      this.ytSwitch.parentElement?.addClass("ytfree-panel-youtube");
     }
 
     if (this.options.smartSpeed) {
@@ -3452,6 +3468,7 @@ export class YtFreePlayer {
    */
   setYouTubeToggle(on: boolean): void {
     this.ytToggle?.toggleClass("is-fallback-only", !on);
+    this.paintYouTubeToggle();
   }
 
   /** The YouTube button says which player tapping it goes to. */
@@ -3467,6 +3484,14 @@ export class YtFreePlayer {
     this.paint(el, "HD", HD_ICON, title);
     el.toggleClass("is-active", on);
     el.setAttr("aria-pressed", on ? "true" : "false");
+    const sw = this.ytSwitch;
+    if (sw) {
+      sw.setAttribute("aria-checked", String(on));
+      sw.toggleClass("is-on", on);
+      // Offered only where the bar would have offered it: off, YouTube's
+      // player is the fallback tier alone and its way back is on the bar.
+      sw.parentElement?.toggleClass("is-hidden", el.hasClass("is-fallback-only"));
+    }
   }
 
   /**

@@ -1,0 +1,61 @@
+# V1 scope: one control row under the video (2026-12-13)
+
+Isaiah's final mockup (from the 2026-12-13 design thread): free up vertical space and go back to a
+row of controls under the video, "like the old style", with the rarely used ones on the picture.
+
+## What changed
+
+- **Row under the video** (`layoutRow` in `src/player.ts`): Collapse and the speed on the left,
+  Play centred (round accent button), Share, Options and Hub on the right. Seven equal cells,
+  so Play stays centred when a control is missing (no Collapse on a desktop).
+- **On the picture, after a tap:** Back 10 and Forward 10 in the middle (no Play), Picture-in-Picture
+  in the top-right corner, the seek row with Fullscreen at its end. Fades after 3 s while playing;
+  a second tap hides it. Double-tap skip, hold for 2× and the swipes are unchanged.
+- **Purple progress line** stays on the picture while the controls are hidden.
+- **HD (YouTube's player) moved into Options** as a "YouTube's player (HD)" switch. While YouTube's
+  player is up, its button shows in Play's place on the row as the way back. Hub stays showing.
+- **Strip** is Notes, Description, Transcript (Hub left it for the row).
+- **Collapse** hides only the picture. The row stays, with a slim seek bar under it.
+  The "Show video" bar is gone: Collapse on the row is the way back.
+- **Plugin's own fullscreen** (phone sideways): the row goes; Play is back in the middle of the
+  controls on the picture.
+- **Video details** (whole title, length, upload date, channel with Subscribe) moved from a row under
+  the player to a card at the top of the open Video Description (`src/details-card.ts`, Live Preview
+  only). Folding the description hides it. Reading view shows no card.
+- **Note title hidden** on video notes with the player, and the note **opens just below
+  Properties** (`scrollPastProperties` in `src/main.ts`), so Properties show only when you scroll up.
+  A short note gets just enough empty room at its end to make that scroll possible.
+
+## Acceptance criteria
+
+1. Under the video there is exactly one row: Collapse, speed, Play (centred), Share, Options, Hub.
+2. Tapping the video shows Back 10 / Forward 10, PiP top-right and the seek bar with Fullscreen;
+   no Play on the picture (except in the plugin's own fullscreen).
+3. With the controls hidden, the purple progress line is visible on the video while it plays.
+4. Options has "YouTube's player (HD)"; turning it on switches to YouTube's player at the same second,
+   and the button in Play's place (or the switch) switches back.
+5. The strip shows Notes, Description, Transcript only.
+6. Collapse leaves the row and shows a slim seek bar that moves with playback and can be dragged.
+7. Opening a video note: no big note title, Properties are above the screen, and scrolling up shows them.
+8. Unfolding Video Description shows the details card first; folding hides it.
+
+## Manual test (for Isaiah)
+
+1. On the phone, open a video note. Check the note's big title is gone and the first thing under the
+   player's row and the Notes/Description/Transcript strip is the note text, not Properties.
+2. Scroll the note up a little: Properties appear under the player.
+3. Look at the row under the video: Collapse and the speed on the left, a round purple Play in the
+   middle, then Share, Options (sliders) and Hub (grid) on the right.
+4. Press Play. Watch for the thin purple line along the bottom of the video moving.
+5. Tap the video once: back-10 and forward-10 in the middle, PiP in the top-right corner, the seek bar
+   with the fullscreen button at the bottom. Wait 3 seconds: they fade. Tap again to hide them sooner.
+6. Double-tap the right side: it skips 10 s. Press and hold: it plays at 2× until you let go.
+7. Tap Options: there is a "YouTube's player (HD)" switch under Quality. Turn it on: YouTube's player
+   takes over at the same spot. Tap the HD button now in Play's place (or the switch) to come back.
+8. Tap Collapse: the picture folds away, the row stays, and a thin seek bar appears under it.
+   Drag it: the video jumps. Tap Collapse again: the picture is back.
+9. Tap Description in the strip: the description opens with a card at its top showing the title,
+   length and upload date, and the channel with Subscribe. Fold the description: the card goes too.
+10. Tap Hub (far right of the row): the hub opens.
+11. Turn the phone sideways into the full-screen view: no row; tap the video to get Play,
+    back-10 and forward-10 in the middle.
