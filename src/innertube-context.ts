@@ -33,7 +33,7 @@ export interface ClientProfile {
  * and MWEB, TVHTML5, ANDROID_VR and WEB_EMBEDDED_PLAYER with none at all. So
  * the client that carries it is also the cheapest one that could.
  */
-export const CLIENTS: Record<"visionos" | "android" | "ios" | "web", ClientProfile> = {
+export const CLIENTS: Record<"visionos" | "android" | "android_vr" | "ios" | "web", ClientProfile> = {
   /**
    * The phone's 360p link, first (2026-12-11). By December 2026 YouTube
    * answered ANDROID with no usable itag 18 on most videos ("YouTube offered no
@@ -64,6 +64,22 @@ export const CLIENTS: Record<"visionos" | "android" | "ios" | "web", ClientProfi
       osVersion: "14",
     },
     ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US) gzip",
+  },
+  /**
+   * Third for the phone's link (2026-12-14), after ANDROID: the Quest app.
+   * yt-dlp lists it as needing no player script. Values from yt-dlp master.
+   */
+  android_vr: {
+    ctx: {
+      clientName: "ANDROID_VR",
+      clientVersion: "1.65.10",
+      deviceMake: "Oculus",
+      deviceModel: "Quest 3",
+      androidSdkVersion: 32,
+      osName: "Android",
+      osVersion: "12L",
+    },
+    ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
   },
   ios: {
     ctx: {

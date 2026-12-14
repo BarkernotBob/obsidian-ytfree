@@ -124,13 +124,13 @@ export function toStream(url: string, isHls: boolean): ResolvedStream {
 }
 
 /** The clients asked for the single-file 360p link, in order. */
-export const MUXED_CLIENTS = ["visionos", "android"] as const;
+export const MUXED_CLIENTS = ["visionos", "android", "android_vr"] as const;
 export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
 
 /**
  * The phone's stream, from whichever client still hands one out.
  *
- * VISIONOS first, ANDROID second (2026-12-11: ANDROID stopped offering a usable
+ * VISIONOS, ANDROID, ANDROID_VR (2026-12-11: ANDROID stopped offering a usable
  * itag 18 on most videos), then IOS for its HLS manifest. A refusal that is
  * about the video or the network, an age gate or a bot check, ends the walk at
  * once: asking another client then is more of what flags a network. Any other
@@ -152,7 +152,10 @@ export async function resolveFromClients(
         ` adaptive=${response.streamingData?.adaptiveFormats?.length ?? 0} hls=${!!response.streamingData?.hlsManifestUrl}`,
     );
     if (problem) {
-      if (problem.kind === "age-restricted" || isBotCheckText(problem.message)) throw problem;
+      if (problem.kind === "age-restricted") throw problem;
+      // An extra client's bot check is about that client (2026-12-14): ANDROID
+      // still answers the same phone. ANDROID's ends the walk.
+      if (isBotCheckText(problem.message) && client === "android") throw problem;
       refusal ??= problem;
       continue;
     }
