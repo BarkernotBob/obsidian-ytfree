@@ -1,4 +1,5 @@
 import Hls from "hls.js";
+import { streamLog } from "./stream-log.ts";
 import { Platform, setIcon } from "obsidian";
 import { isBotCheck } from "./bot-check.ts";
 import { isAgeRestricted } from "./age-restricted.ts";
@@ -419,6 +420,12 @@ export class YtFreePlayer {
    * `capacitor://localhost`, and the native player needs none.
    */
   private nativeHls = false;
+  /**
+   * The first stream is already an HLS manifest the phone plays itself
+   * (VISIONOS's, 0.2.3): iOS climbs to HD on its own, so the HD lookup is
+   * skipped rather than swapping in a stitched stream that stops early.
+   */
+  private fastHls = false;
   /** Where the picture is: the host YouTube's player mounts over. */
   private stage!: HTMLElement;
   /** YouTube's own player, while it stands in for ours (#25). */
@@ -660,13 +667,14 @@ export class YtFreePlayer {
         void this.recover("playback interrupted");
         return;
       }
+      streamLog(`video error code ${this.video.error.code} ${this.video.error.message || ""}`.trim());
       void this.recover("playback error");
     });
 
     // iOS picks the HLS height itself; the picture's size is the only report.
     this.video.addEventListener("resize", () => {
       const height = this.video.videoHeight;
-      if (!this.nativeHls || !this.upgraded || !height) return;
+      if (!this.nativeHls || !(this.upgraded || this.fastHls) || !height) return;
       const top = Math.max(height, NATIVE_HLS_TOP);
       this.setHd({ phase: rungPhase(height, top), height, top });
     });
@@ -3466,7 +3474,8 @@ export class YtFreePlayer {
    * second the reader is at. False when this player has no YouTube player to
    * offer, and the caller shows its error as before.
    */
-  async handToYouTube(): Promise<boolean> {
+  async handToYouTube(why = "stream tiers failed"): Promise<boolean> {
+    streamLog(`handing to YouTube's player: ${why}`);
     const open = this.options.quick?.youtubePlayer;
     if (!open || this.destroyed) return false;
     const at = this.video.currentTime > 0 ? this.video.currentTime : this.resumeSeconds();
@@ -3516,7 +3525,7 @@ export class YtFreePlayer {
       this.setHd(this.sdState(stream.height));
       this.onStatus(null);
     } catch (err) {
-      if (needsYouTubePlayer(err) && (await this.handToYouTube())) return;
+      if (needsYouTubePlayer(err) && (await this.handToYouTube(`retry: ${(err as Error).name}`))) return;
       recordPlaybackError(`Could not play this video: ${(err as Error).message}`);
       this.onStatus(`Could not play this video: ${(err as Error).message}`);
     }
@@ -3682,6 +3691,12 @@ export class YtFreePlayer {
   }
 
   private async upgrade(pending?: Promise<ResolvedStream>, gen = this.qualityGen): Promise<void> {
+    if (this.fastHls && !pending) {
+      // Already HLS: iOS picks the height (see `fastHls`); the badge follows `resize`.
+      const height = this.video.videoHeight || this.hdState.height;
+      this.setHd({ phase: height ? rungPhase(height, Math.max(height, NATIVE_HLS_TOP)) : "climbing", height, top: NATIVE_HLS_TOP });
+      return;
+    }
     let stream: ResolvedStream;
     try {
       stream = await (pending ?? this.provider("quality", false));
@@ -3756,6 +3771,7 @@ export class YtFreePlayer {
       !stream.virtual &&
       Platform.isMobile &&
       this.video.canPlayType("application/vnd.apple.mpegurl") !== "";
+    if (!this.upgraded) this.fastHls = this.nativeHls;
 
     if (stream.isHls && Hls.isSupported() && !this.nativeHls) {
       const hls = new Hls({
@@ -3851,7 +3867,7 @@ export class YtFreePlayer {
 
     if (this.recoveries >= MAX_CONSECUTIVE_RECOVERIES) {
       // The last tier (#43) before giving up.
-      void this.handToYouTube().then((ok) => {
+      void this.handToYouTube(`${MAX_CONSECUTIVE_RECOVERIES} recoveries in a minute (${reason})`).then((ok) => {
         if (!ok) {
           recordPlaybackError(`Playback failed repeatedly (${reason})`);
           this.onStatus("Playback failed repeatedly. Reopen this note to try again.");
@@ -3867,6 +3883,7 @@ export class YtFreePlayer {
     const resumeAt = this.video.currentTime;
     const wasPlaying = !this.video.paused && !this.video.ended;
     this.onStatus(`Refreshing stream (${reason})…`);
+    streamLog(`refreshing: ${reason} (try ${this.recoveries})`);
 
     try {
       if (this.recoveries > 1) {
@@ -3883,8 +3900,9 @@ export class YtFreePlayer {
       // There is no source to honour it against any more, and a button stuck at
       // "starting" over a dead stream says nothing true.
       this.setPendingPlay(false);
+      streamLog(`refresh after "${reason}" failed: ${(err as Error).name}: ${(err as Error).message}`);
       // Every stream tier failed, or a bot-check pause: YouTube's player (#43).
-      if (needsYouTubePlayer(err) && (await this.handToYouTube())) return;
+      if (needsYouTubePlayer(err) && (await this.handToYouTube((err as Error).name))) return;
       recordPlaybackError(`Could not refresh stream: ${(err as Error).message}`);
       this.onStatus(`Could not refresh stream: ${(err as Error).message}`);
     } finally {
