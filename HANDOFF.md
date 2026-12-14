@@ -15,6 +15,11 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. **One control row under the video** (2026-12-13, docs/V1-SCOPE-ROW-LAYOUT.md): replaces the
+   2026-12-06 top-row layout. Row: Collapse, speed | Play | Share, Options, Hub; tap overlay has
+   Back/Forward, PiP, seek + Fullscreen; HD is a switch in Options; details card in the open
+   description; note title hidden; opens below Properties. Not rendered in a browser yet (cloud has
+   none): `node scripts/row-layout-harness.mjs` on the Mac, then Isaiah's phone test.
 0. Phone 360p link from VISIONOS first (2026-12-11, branch `claude/project-thread-1rl0lv`):
    ANDROID stopped offering a usable itag 18 ("YouTube offered no single-file format"), so most
    phone videos ended in YouTube's player. Untested on a device; needs one phone check.
@@ -34,7 +39,7 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
 5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
    `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
-   (2026-11-27) and the YouTube-style top row (2026-12-06); both are the only layout now, the
+   (2026-11-27) and the row under the video (2026-12-13, replaced the 12-06 top row); that is the only layout now, the
    spike switches are gone. Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP.
    Desktop hub one column vs grid: Isaiah undecided (one column is what's built).
    Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`.
