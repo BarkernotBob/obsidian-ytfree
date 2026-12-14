@@ -1,4 +1,5 @@
 import { Prec } from "@codemirror/state";
+import { setStreamLog } from "./stream-log";
 import { EditorView } from "@codemirror/view";
 import {
   apiVersion,
@@ -544,6 +545,8 @@ export default class YtFreePlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    // Why a video played where it did, in youtube-player-log.txt (2026-12-14).
+    setStreamLog((line) => this.youtubeLog(line));
     // A bot-check pause outlives a reload (GitHub #31): it is about this
     // network, so it lives on this device, never in the synced vault.
     botCheck.attach({
@@ -4696,7 +4699,7 @@ export default class YtFreePlugin extends Plugin {
           // Every stream tier failed for this video, or a bot-check pause is
           // on: YouTube's player plays it, in place (#43).
           if (needsYouTubePlayer(err)) {
-            void player.handToYouTube().then((ok) => {
+            void player.handToYouTube(`first Play: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`).then((ok) => {
               if (ok) {
                 uncover();
                 started = Promise.resolve();
