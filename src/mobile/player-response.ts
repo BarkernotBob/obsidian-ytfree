@@ -125,6 +125,7 @@ export function toStream(url: string, isHls: boolean): ResolvedStream {
 
 /** The clients asked for the single-file 360p link, in order. */
 export const MUXED_CLIENTS = ["android", "visionos", "android_vr"] as const;
+// (A client's HLS manifest counts too, in the same order: VISIONOS has one.)
 export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
 
 /**
@@ -164,6 +165,14 @@ export async function resolveFromClients(
     if (muxed) {
       streamLog(`using ${client} ${linkSummary(muxed)}`);
       return toStream(muxed, false);
+    }
+    // VISIONOS answers with an HLS manifest and no itag 18 (Isaiah's iPhone,
+    // 2026-12-14); iOS plays it natively, and ANDROID_VR's itag 18 was
+    // refused by the video element (error 4). So a manifest wins here.
+    const hls = hlsManifest(response);
+    if (hls) {
+      streamLog(`using ${client} HLS`);
+      return toStream(hls, true);
     }
   }
 

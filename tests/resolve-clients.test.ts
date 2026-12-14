@@ -92,6 +92,13 @@ test("ANDROID_VR's itag 18 when the first two have none", async () => {
   assert.deepEqual(a.asked, ["android", "visionos", "android_vr"]);
 });
 
+test("VISIONOS's HLS manifest is used before ANDROID_VR (Isaiah's iPhone, 2026-12-14)", async () => {
+  const a = asker({ android: NO_MUXED, visionos: HLS, android_vr: OK });
+  const s = await resolveFromClients(a.ask);
+  assert.equal(s.isHls, true);
+  assert.deepEqual(a.asked, ["android", "visionos"]);
+});
+
 test("refused everywhere: the first refusal is the error", async () => {
   const refused: PlayerResponse = { playabilityStatus: { status: "UNPLAYABLE", reason: "Video unavailable" } };
   const a = asker({ visionos: refused, android: refused, android_vr: refused, ios: refused });
