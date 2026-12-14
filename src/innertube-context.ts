@@ -33,7 +33,28 @@ export interface ClientProfile {
  * and MWEB, TVHTML5, ANDROID_VR and WEB_EMBEDDED_PLAYER with none at all. So
  * the client that carries it is also the cheapest one that could.
  */
-export const CLIENTS: Record<"android" | "ios" | "web", ClientProfile> = {
+export const CLIENTS: Record<"visionos" | "android" | "ios" | "web", ClientProfile> = {
+  /**
+   * The phone's 360p link, first (2026-12-11). By December 2026 YouTube
+   * answered ANDROID with no usable itag 18 on most videos ("YouTube offered no
+   * single-file format", Isaiah's iPhone), and yt-dlp marks ANDROID's links as
+   * needing a PO token. yt-dlp's own default for a client that runs no player
+   * script is now VISIONOS, which it lists with no PO-token policy and no
+   * player script. Values copied from yt-dlp master `_base.py`, 2026-12-11.
+   */
+  visionos: {
+    ctx: {
+      clientName: "VISIONOS",
+      clientVersion: "1.02",
+      deviceMake: "Apple",
+      deviceModel: "RealityDevice17,1",
+      osName: "visionOS",
+      osVersion: "26.5.23O471",
+    },
+    ua:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) " +
+      "Version/26.0 Safari/605.1.15",
+  },
   android: {
     ctx: {
       clientName: "ANDROID",

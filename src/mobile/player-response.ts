@@ -12,6 +12,7 @@
  */
 
 import { AGE_BLOCKED_MESSAGE, isAgeGatePlayability } from "../age-restricted.ts";
+import { isBotCheckText } from "../bot-check.ts";
 import { EXPIRY_SAFETY_MARGIN_MS, parseExpiry } from "../stream.ts";
 import type { ResolvedStream } from "../stream.ts";
 
@@ -119,4 +120,42 @@ export function toStream(url: string, isHls: boolean): ResolvedStream {
     mode: "fast",
     expiresAt: parseExpiry(url) - EXPIRY_SAFETY_MARGIN_MS,
   };
+}
+
+/** The clients asked for the single-file 360p link, in order. */
+export const MUXED_CLIENTS = ["visionos", "android"] as const;
+export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
+
+/**
+ * The phone's stream, from whichever client still hands one out.
+ *
+ * VISIONOS first, ANDROID second (2026-12-11: ANDROID stopped offering a usable
+ * itag 18 on most videos), then IOS for its HLS manifest. A refusal that is
+ * about the video or the network, an age gate or a bot check, ends the walk at
+ * once: asking another client then is more of what flags a network. Any other
+ * refusal or a missing format moves on to the next client. `ask` is the player
+ * request, kept out so this runs under plain `node --test`.
+ */
+export async function resolveFromClients(
+  ask: (client: ResolveClient) => Promise<PlayerResponse>,
+): Promise<ResolvedStream> {
+  let refusal: MobileResolveError | null = null;
+  for (const client of MUXED_CLIENTS) {
+    const response = await ask(client);
+    const problem = playabilityFailure(response);
+    if (problem) {
+      if (problem.kind === "age-restricted" || isBotCheckText(problem.message)) throw problem;
+      refusal ??= problem;
+      continue;
+    }
+    const muxed = pickMuxedFormat(response);
+    if (muxed) return toStream(muxed, false);
+  }
+
+  // No itag 18 anywhere: iOS HLS is free 1080p when it exists, and iOS plays it natively.
+  const ios = await ask("ios");
+  const hls = playabilityFailure(ios) ? null : hlsManifest(ios);
+  if (hls) return toStream(hls, true);
+
+  throw refusal ?? new MobileResolveError("no-format", "YouTube offered no single-file format for this video.");
 }
