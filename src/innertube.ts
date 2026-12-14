@@ -104,7 +104,13 @@ export async function callInnertube(
   // The bot check arrives as an ordinary 200 with a refusal inside. Seen here,
   // once, it pauses every automatic request (GitHub #31).
   const status = (parsed as { playabilityStatus?: { status?: unknown; reason?: unknown } })?.playabilityStatus;
-  if (status && isBotCheckPlayability(status.status, status.reason)) {
+  // VISIONOS answered Isaiah's iPhone with a bot check while ANDROID still
+  // answered (2026-12-14): a refusal from one of the extra phone clients is
+  // about that client, so it moves the walk on instead of pausing everything.
+  // ANDROID (and WEB, for the heatmap) still speak for the network.
+  if (status && isBotCheckPlayability(status.status, status.reason) && client !== "android" && client !== "web") {
+    streamLog(`bot check from ${client}: trying the next client, no pause`);
+  } else if (status && isBotCheckPlayability(status.status, status.reason)) {
     streamLog(`bot check from ${client}: pausing requests`);
     botCheck.trip();
   }

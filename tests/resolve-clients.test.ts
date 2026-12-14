@@ -56,7 +56,7 @@ test("neither has itag 18: IOS HLS", async () => {
   const a = asker({ ios: HLS });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, true);
-  assert.deepEqual(a.asked, ["visionos", "android", "ios"]);
+  assert.deepEqual(a.asked, ["visionos", "android", "android_vr", "ios"]);
 });
 
 test("nothing anywhere: the no-format error the phone already explains", async () => {
@@ -64,10 +64,17 @@ test("nothing anywhere: the no-format error the phone already explains", async (
   await assert.rejects(resolveFromClients(a.ask), (e: Error & { kind?: string }) => e.kind === "no-format");
 });
 
-test("a bot check ends the walk at once", async () => {
+test("VISIONOS's bot check moves on to ANDROID (Isaiah's iPhone, 2026-12-14)", async () => {
   const a = asker({ visionos: BOT, android: OK });
+  const s = await resolveFromClients(a.ask);
+  assert.equal(s.isHls, false);
+  assert.deepEqual(a.asked, ["visionos", "android"]);
+});
+
+test("ANDROID's bot check ends the walk at once", async () => {
+  const a = asker({ visionos: NO_MUXED, android: BOT, ios: HLS });
   await assert.rejects(resolveFromClients(a.ask), /not a bot/);
-  assert.deepEqual(a.asked, ["visionos"]);
+  assert.deepEqual(a.asked, ["visionos", "android"]);
 });
 
 test("a refusal that is not about the video moves on", async () => {
@@ -78,8 +85,15 @@ test("a refusal that is not about the video moves on", async () => {
   assert.deepEqual(a.asked, ["visionos", "android"]);
 });
 
+test("ANDROID_VR's itag 18 when the first two have none", async () => {
+  const a = asker({ visionos: BOT, android: NO_MUXED, android_vr: OK });
+  const s = await resolveFromClients(a.ask);
+  assert.equal(s.isHls, false);
+  assert.deepEqual(a.asked, ["visionos", "android", "android_vr"]);
+});
+
 test("refused everywhere: the first refusal is the error", async () => {
   const refused: PlayerResponse = { playabilityStatus: { status: "UNPLAYABLE", reason: "Video unavailable" } };
-  const a = asker({ visionos: refused, android: refused, ios: refused });
+  const a = asker({ visionos: refused, android: refused, android_vr: refused, ios: refused });
   await assert.rejects(resolveFromClients(a.ask), /Video unavailable/);
 });
