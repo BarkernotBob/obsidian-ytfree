@@ -141,6 +141,13 @@ export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
  */
 export async function resolveFromClients(
   ask: (client: ResolveClient) => Promise<PlayerResponse>,
+  /**
+   * The device plays an HLS manifest in its own `<video>` (an iPhone does).
+   * Off, a client's manifest is passed over: desktop and Android would hand it
+   * to hls.js, and googlevideo sends no CORS header, so it would only fail
+   * slowly. IOS's manifest at the end is offered as before.
+   */
+  nativeHls = true,
 ): Promise<ResolvedStream> {
   let refusal: MobileResolveError | null = null;
   for (const client of MUXED_CLIENTS) {
@@ -169,7 +176,7 @@ export async function resolveFromClients(
     // VISIONOS answers with an HLS manifest and no itag 18 (Isaiah's iPhone,
     // 2026-12-14); iOS plays it natively, and ANDROID_VR's itag 18 was
     // refused by the video element (error 4). So a manifest wins here.
-    const hls = hlsManifest(response);
+    const hls = nativeHls ? hlsManifest(response) : null;
     if (hls) {
       streamLog(`using ${client} HLS`);
       return toStream(hls, true);
