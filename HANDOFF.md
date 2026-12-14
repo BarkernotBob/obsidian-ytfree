@@ -15,6 +15,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. Phone 360p link from VISIONOS first (2026-12-11, branch `claude/project-thread-1rl0lv`):
+   ANDROID stopped offering a usable itag 18 ("YouTube offered no single-file format"), so most
+   phone videos ended in YouTube's player. Untested on a device; needs one phone check.
 0. #150 start blip (branch `claude/project-thread-u7q4md`): first Play waits up to 5 s for HD, hls.js
    starts at the resume position. Needs Isaiah's phone test (docs/V1-SCOPE-START-ONCE.md).
 1. 0.2.2 is out and the store scan shows 0 warnings (Caution label gone). Remaining scan

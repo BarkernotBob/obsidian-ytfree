@@ -518,3 +518,11 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   pre-filled GitHub issue (Bug report / Idea / Feedback forms, label `user-report`), or copies the
   report. No backend, no sign-in. Reached from the command palette, Settings → Help and feedback,
   the hub menu, and **the player's ⋯ pop-out** (Isaiah's addition).
+
+### 2026-12-14 (phone videos falling back to YouTube's player; Isaiah's report)
+
+- **Phone 360p comes from the VISIONOS client first, then ANDROID, then IOS HLS.** Isaiah's iPhone
+  showed "YouTube offered no single-file format" on most videos: ANDROID no longer hands out a
+  usable itag 18. VISIONOS is yt-dlp's current default for clients that run no player script and
+  needs no PO token per yt-dlp. A bot check or age gate still ends the walk at once. No PO-token
+  generation.
