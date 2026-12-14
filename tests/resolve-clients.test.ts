@@ -31,32 +31,32 @@ function asker(answers: Partial<Record<ResolveClient, PlayerResponse>>) {
   };
 }
 
-test("VISIONOS's itag 18 is used, and nothing else is asked", async () => {
-  const a = asker({ visionos: OK });
+test("ANDROID's itag 18 is used, and nothing else is asked", async () => {
+  const a = asker({ android: OK });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, false);
   assert.match(s.url, /videoplayback/);
-  assert.deepEqual(a.asked, ["visionos"]);
+  assert.deepEqual(a.asked, ["android"]);
 });
 
-test("no muxed format from VISIONOS falls through to ANDROID", async () => {
-  const a = asker({ visionos: NO_MUXED, android: OK });
+test("no muxed format from ANDROID falls through to VISIONOS (Isaiah's iPhone, 2026-12-14)", async () => {
+  const a = asker({ android: NO_MUXED, visionos: OK });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, false);
-  assert.deepEqual(a.asked, ["visionos", "android"]);
+  assert.deepEqual(a.asked, ["android", "visionos"]);
 });
 
 test("a ciphered itag 18 is not a link: on to the next client", async () => {
-  const a = asker({ visionos: CIPHER_ONLY, android: OK });
+  const a = asker({ android: CIPHER_ONLY, visionos: OK });
   await resolveFromClients(a.ask);
-  assert.deepEqual(a.asked, ["visionos", "android"]);
+  assert.deepEqual(a.asked, ["android", "visionos"]);
 });
 
 test("neither has itag 18: IOS HLS", async () => {
   const a = asker({ ios: HLS });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, true);
-  assert.deepEqual(a.asked, ["visionos", "android", "android_vr", "ios"]);
+  assert.deepEqual(a.asked, ["android", "visionos", "android_vr", "ios"]);
 });
 
 test("nothing anywhere: the no-format error the phone already explains", async () => {
@@ -64,32 +64,32 @@ test("nothing anywhere: the no-format error the phone already explains", async (
   await assert.rejects(resolveFromClients(a.ask), (e: Error & { kind?: string }) => e.kind === "no-format");
 });
 
-test("VISIONOS's bot check moves on to ANDROID (Isaiah's iPhone, 2026-12-14)", async () => {
-  const a = asker({ visionos: BOT, android: OK });
+test("VISIONOS's bot check moves on to ANDROID_VR (Isaiah's iPhone, 2026-12-14)", async () => {
+  const a = asker({ android: NO_MUXED, visionos: BOT, android_vr: OK });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, false);
-  assert.deepEqual(a.asked, ["visionos", "android"]);
+  assert.deepEqual(a.asked, ["android", "visionos", "android_vr"]);
 });
 
 test("ANDROID's bot check ends the walk at once", async () => {
-  const a = asker({ visionos: NO_MUXED, android: BOT, ios: HLS });
+  const a = asker({ android: BOT, visionos: OK, ios: HLS });
   await assert.rejects(resolveFromClients(a.ask), /not a bot/);
-  assert.deepEqual(a.asked, ["visionos", "android"]);
+  assert.deepEqual(a.asked, ["android"]);
 });
 
 test("a refusal that is not about the video moves on", async () => {
   const refused: PlayerResponse = { playabilityStatus: { status: "UNPLAYABLE", reason: "Not on this device" } };
-  const a = asker({ visionos: refused, android: OK });
+  const a = asker({ android: refused, visionos: OK });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, false);
-  assert.deepEqual(a.asked, ["visionos", "android"]);
+  assert.deepEqual(a.asked, ["android", "visionos"]);
 });
 
 test("ANDROID_VR's itag 18 when the first two have none", async () => {
-  const a = asker({ visionos: BOT, android: NO_MUXED, android_vr: OK });
+  const a = asker({ android: NO_MUXED, visionos: NO_MUXED, android_vr: OK });
   const s = await resolveFromClients(a.ask);
   assert.equal(s.isHls, false);
-  assert.deepEqual(a.asked, ["visionos", "android", "android_vr"]);
+  assert.deepEqual(a.asked, ["android", "visionos", "android_vr"]);
 });
 
 test("refused everywhere: the first refusal is the error", async () => {

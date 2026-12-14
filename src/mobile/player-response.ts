@@ -124,14 +124,15 @@ export function toStream(url: string, isHls: boolean): ResolvedStream {
 }
 
 /** The clients asked for the single-file 360p link, in order. */
-export const MUXED_CLIENTS = ["visionos", "android", "android_vr"] as const;
+export const MUXED_CLIENTS = ["android", "visionos", "android_vr"] as const;
 export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
 
 /**
  * The phone's stream, from whichever client still hands one out.
  *
- * VISIONOS, ANDROID, ANDROID_VR (2026-12-11: ANDROID stopped offering a usable
- * itag 18 on most videos), then IOS for its HLS manifest. A refusal that is
+ * ANDROID (its answer is usually kept already, and it hands out the visitor id
+ * the others need), then VISIONOS and ANDROID_VR (2026-12-14: ANDROID no longer
+ * offers itag 18 on Isaiah's iPhone), then IOS for its HLS manifest. A refusal that is
  * about the video or the network, an age gate or a bot check, ends the walk at
  * once: asking another client then is more of what flags a network. Any other
  * refusal or a missing format moves on to the next client. `ask` is the player
