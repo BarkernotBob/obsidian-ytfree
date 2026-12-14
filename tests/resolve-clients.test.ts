@@ -99,6 +99,13 @@ test("VISIONOS's HLS manifest is used before ANDROID_VR (Isaiah's iPhone, 2026-1
   assert.deepEqual(a.asked, ["android", "visionos"]);
 });
 
+test("no native HLS (desktop, Android): VISIONOS's manifest is passed over", async () => {
+  const a = asker({ android: NO_MUXED, visionos: HLS, android_vr: OK });
+  const s = await resolveFromClients(a.ask, false);
+  assert.equal(s.isHls, false);
+  assert.deepEqual(a.asked, ["android", "visionos", "android_vr"]);
+});
+
 test("refused everywhere: the first refusal is the error", async () => {
   const refused: PlayerResponse = { playabilityStatus: { status: "UNPLAYABLE", reason: "Video unavailable" } };
   const a = asker({ visionos: refused, android: refused, android_vr: refused, ios: refused });

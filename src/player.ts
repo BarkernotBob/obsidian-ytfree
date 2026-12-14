@@ -420,6 +420,12 @@ export class YtFreePlayer {
    * `capacitor://localhost`, and the native player needs none.
    */
   private nativeHls = false;
+  /**
+   * The first stream is already an HLS manifest the phone plays itself
+   * (VISIONOS's, 0.2.3): iOS climbs to HD on its own, so the HD lookup is
+   * skipped rather than swapping in a stitched stream that stops early.
+   */
+  private fastHls = false;
   /** Where the picture is: the host YouTube's player mounts over. */
   private stage!: HTMLElement;
   /** YouTube's own player, while it stands in for ours (#25). */
@@ -668,7 +674,7 @@ export class YtFreePlayer {
     // iOS picks the HLS height itself; the picture's size is the only report.
     this.video.addEventListener("resize", () => {
       const height = this.video.videoHeight;
-      if (!this.nativeHls || !this.upgraded || !height) return;
+      if (!this.nativeHls || !(this.upgraded || this.fastHls) || !height) return;
       const top = Math.max(height, NATIVE_HLS_TOP);
       this.setHd({ phase: rungPhase(height, top), height, top });
     });
@@ -3685,6 +3691,12 @@ export class YtFreePlayer {
   }
 
   private async upgrade(pending?: Promise<ResolvedStream>, gen = this.qualityGen): Promise<void> {
+    if (this.fastHls && !pending) {
+      // Already HLS: iOS picks the height (see `fastHls`); the badge follows `resize`.
+      const height = this.video.videoHeight || this.hdState.height;
+      this.setHd({ phase: height ? rungPhase(height, Math.max(height, NATIVE_HLS_TOP)) : "climbing", height, top: NATIVE_HLS_TOP });
+      return;
+    }
     let stream: ResolvedStream;
     try {
       stream = await (pending ?? this.provider("quality", false));
@@ -3759,6 +3771,7 @@ export class YtFreePlayer {
       !stream.virtual &&
       Platform.isMobile &&
       this.video.canPlayType("application/vnd.apple.mpegurl") !== "";
+    if (!this.upgraded) this.fastHls = this.nativeHls;
 
     if (stream.isHls && Hls.isSupported() && !this.nativeHls) {
       const hls = new Hls({

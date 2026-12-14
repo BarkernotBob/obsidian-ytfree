@@ -21,6 +21,7 @@
  * the app around it. This file is only the request.
  */
 
+import { Platform } from "obsidian";
 import { CLIENTS, fetchPlayer } from "../innertube.ts";
 import type { ResolvedStream } from "../stream.ts";
 import { MobileResolveError, resolveFromClients } from "./player-response.ts";
@@ -54,5 +55,8 @@ async function callPlayer(videoId: string, client: keyof typeof CLIENTS): Promis
  * has to happen on the device that plays.
  */
 export function resolveMobileStream(videoId: string): Promise<ResolvedStream> {
-  return resolveFromClients((client) => callPlayer(videoId, client));
+  // The same test the player uses for `nativeHls`.
+  const nativeHls =
+    Platform.isMobile && activeDocument.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== "";
+  return resolveFromClients((client) => callPlayer(videoId, client), nativeHls);
 }
