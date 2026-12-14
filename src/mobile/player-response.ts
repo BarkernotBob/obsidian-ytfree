@@ -13,6 +13,7 @@
 
 import { AGE_BLOCKED_MESSAGE, isAgeGatePlayability } from "../age-restricted.ts";
 import { isBotCheckText } from "../bot-check.ts";
+import { linkSummary, streamLog } from "../stream-log.ts";
 import { EXPIRY_SAFETY_MARGIN_MS, parseExpiry } from "../stream.ts";
 import type { ResolvedStream } from "../stream.ts";
 
@@ -143,17 +144,28 @@ export async function resolveFromClients(
   for (const client of MUXED_CLIENTS) {
     const response = await ask(client);
     const problem = playabilityFailure(response);
+    const formats = response.streamingData?.formats ?? [];
+    streamLog(
+      `${client}: ${response.playabilityStatus?.status ?? "no status"}` +
+        (response.playabilityStatus?.reason ? ` (${response.playabilityStatus.reason})` : "") +
+        ` formats=[${formats.map((f) => `${f.itag}${f.url ? "" : f.signatureCipher || f.cipher ? "c" : "-"}`).join(",")}]` +
+        ` adaptive=${response.streamingData?.adaptiveFormats?.length ?? 0} hls=${!!response.streamingData?.hlsManifestUrl}`,
+    );
     if (problem) {
       if (problem.kind === "age-restricted" || isBotCheckText(problem.message)) throw problem;
       refusal ??= problem;
       continue;
     }
     const muxed = pickMuxedFormat(response);
-    if (muxed) return toStream(muxed, false);
+    if (muxed) {
+      streamLog(`using ${client} ${linkSummary(muxed)}`);
+      return toStream(muxed, false);
+    }
   }
 
   // No itag 18 anywhere: iOS HLS is free 1080p when it exists, and iOS plays it natively.
   const ios = await ask("ios");
+  streamLog(`ios: ${ios.playabilityStatus?.status ?? "no status"} hls=${!!ios.streamingData?.hlsManifestUrl}`);
   const hls = playabilityFailure(ios) ? null : hlsManifest(ios);
   if (hls) return toStream(hls, true);
 

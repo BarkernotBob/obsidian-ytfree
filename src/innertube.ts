@@ -17,6 +17,7 @@ import { requestUrl } from "obsidian";
 import { isAgeGatedAnswer, reportAgeRestricted } from "./age-restricted.ts";
 import { botCheck, isBotCheckPlayability } from "./bot-check.ts";
 import { trimPlayerAnswer } from "./answer-trim.ts";
+import { streamLog } from "./stream-log.ts";
 import { InfoCache } from "./info-cache.ts";
 import type { AnswerStore } from "./info-cache.ts";
 import { governor } from "./request-governor.ts";
@@ -103,7 +104,10 @@ export async function callInnertube(
   // The bot check arrives as an ordinary 200 with a refusal inside. Seen here,
   // once, it pauses every automatic request (GitHub #31).
   const status = (parsed as { playabilityStatus?: { status?: unknown; reason?: unknown } })?.playabilityStatus;
-  if (status && isBotCheckPlayability(status.status, status.reason)) botCheck.trip();
+  if (status && isBotCheckPlayability(status.status, status.reason)) {
+    streamLog(`bot check from ${client}: pausing requests`);
+    botCheck.trip();
+  }
   // A playable answer during a bot-check pause ends it (GitHub #66).
   else if (status?.status === "OK") botCheck.succeeded(sentAt);
   // An age gate, wherever the player call came from, is remembered so the
