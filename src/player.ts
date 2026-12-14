@@ -1,4 +1,5 @@
 import Hls from "hls.js";
+import { streamLog } from "./stream-log.ts";
 import { Platform, setIcon } from "obsidian";
 import { isBotCheck } from "./bot-check.ts";
 import { isAgeRestricted } from "./age-restricted.ts";
@@ -637,6 +638,7 @@ export class YtFreePlayer {
         void this.recover("playback interrupted");
         return;
       }
+      streamLog(`video error code ${this.video.error.code} ${this.video.error.message || ""}`.trim());
       void this.recover("playback error");
     });
 
@@ -2931,7 +2933,8 @@ export class YtFreePlayer {
    * second the reader is at. False when this player has no YouTube player to
    * offer, and the caller shows its error as before.
    */
-  async handToYouTube(): Promise<boolean> {
+  async handToYouTube(why = "stream tiers failed"): Promise<boolean> {
+    streamLog(`handing to YouTube's player: ${why}`);
     const open = this.options.quick?.youtubePlayer;
     if (!open || this.destroyed) return false;
     const at = this.video.currentTime > 0 ? this.video.currentTime : this.resumeSeconds();
@@ -3306,6 +3309,7 @@ export class YtFreePlayer {
     const resumeAt = this.video.currentTime;
     const wasPlaying = !this.video.paused && !this.video.ended;
     this.onStatus(`Refreshing stream (${reason})…`);
+    streamLog(`refreshing: ${reason} (try ${this.recoveries})`);
 
     try {
       if (this.recoveries > 1) {
@@ -3322,8 +3326,9 @@ export class YtFreePlayer {
       // There is no source to honour it against any more, and a button stuck at
       // "starting" over a dead stream says nothing true.
       this.setPendingPlay(false);
+      streamLog(`refresh after "${reason}" failed: ${(err as Error).name}: ${(err as Error).message}`);
       // Every stream tier failed, or a bot-check pause: YouTube's player (#43).
-      if (needsYouTubePlayer(err) && (await this.handToYouTube())) return;
+      if (needsYouTubePlayer(err) && (await this.handToYouTube((err as Error).name))) return;
       this.onStatus(`Could not refresh stream: ${(err as Error).message}`);
     } finally {
       this.recovering = false;
