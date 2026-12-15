@@ -4792,7 +4792,8 @@ body.ytfree-immersive-open .ytfree-preview-close {
 }
 
 .ytfree-preview-tabs button.ytfree-preview-disclose,
-.ytfree-preview-tabs button.ytfree-preview-transcript-head {
+.ytfree-preview-tabs button.ytfree-preview-transcript-head,
+.ytfree-preview-tabs button.ytfree-preview-hub {
   justify-content: center;
   height: 40px;
   padding: 0 8px;
@@ -4968,9 +4969,11 @@ body.ytfree-immersive-open .ytfree-preview-close {
 
 /*
  * The row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
- * the left, Play in the middle cell, Share, Options and Hub on the right. Seven
- * equal cells, so Play is at the exact centre whatever is missing (no Collapse
- * on a desktop leaves its cell empty). The real YouTube toggle shares Play's
+ * the left, Back 10 / Play / Forward 10 in the middle, Share and Options on
+ * the right (Hub is on the sections line below; Back and Forward joined the
+ * row, 2026-12-14). Seven equal cells, so Play is at the
+ * exact centre whatever is missing (no Collapse on a desktop leaves its cell
+ * empty). The real YouTube toggle shares Play's
  * cell and shows only while YouTube's player is up, as the way back.
  */
 .ytfree-own-transport .ytfree-controls {
@@ -5006,17 +5009,35 @@ body.ytfree-immersive-open .ytfree-preview-close {
   grid-column: 4;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-share {
+/* Back 10 and Forward 10 either side of Play (Isaiah, 2026-12-14). */
+.ytfree-own-transport.ytfree-layout-row .ytfree-controls > .ytfree-btn-back,
+.ytfree-own-transport.ytfree-layout-row .ytfree-controls > .ytfree-btn-forward {
+  display: flex;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-back {
+  grid-column: 3;
+}
+
+/* Their icons carry the 10 inside the loop, so the lift that made room for
+   the old badge numeral would only push them off centre. */
+.ytfree-layout-row .ytfree-controls .ytfree-btn-back > svg,
+.ytfree-layout-row .ytfree-controls .ytfree-btn-forward > svg {
+  transform: none;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-forward {
   grid-column: 5;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-panel {
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-share {
   grid-column: 6;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-hub {
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-panel {
   grid-column: 7;
 }
+
 
 /* Play: the one round, filled button, so the eye finds it first. */
 .ytfree-own-transport .ytfree-controls > button.ytfree-btn-play,
@@ -5042,12 +5063,6 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-/* Collapsed by the reader: a slim seek bar under the row, because the seek
-   row went with the picture. */
-.ytfree-controls > .ytfree-rowseek {
-  display: none;
-}
-
 /* The note's own title is the file name, and the card in the description has
    the whole title: on a video note it gives its height back (2026-12-13). */
 .ytfree-has-docked .inline-title {
@@ -5063,42 +5078,13 @@ body.ytfree-immersive-open .ytfree-preview-close {
   height: var(--ytfree-open-room, 0px);
 }
 
-.ytfree-layout-row.is-collapsed:not(.is-collapsed-keyboard) .ytfree-controls > .ytfree-rowseek {
-  display: block;
-  grid-row: 2;
-  grid-column: 1 / -1;
-  width: calc(100% - 24px);
-  height: 4px;
-  margin: 4px 12px 8px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--interactive-accent) 0,
-    var(--interactive-accent) var(--ytfree-seek-fill, 0%),
-    var(--background-modifier-border) var(--ytfree-seek-fill, 0%)
-  );
-}
-
-.ytfree-controls > .ytfree-rowseek::-webkit-slider-runnable-track {
-  height: 4px;
-}
-
-.ytfree-controls > .ytfree-rowseek::-webkit-slider-thumb {
-  top: -5px;
-  width: 14px;
-  height: 14px;
-  border: none;
-  border-radius: 50%;
-  background: var(--interactive-accent);
-}
-
 /* The Options row for YouTube's player hides where the bar would have hidden
    the old HD button. */
 .ytfree-panel .ytfree-panel-row.is-hidden {
   display: none;
 }
 
-/* Hub, the note's sections and This moment: icon over label, no outline. */
+/* The note's sections, then Hub at the far right: icon over label, no outline. */
 .ytfree-sections.ytfree-strip {
   grid-template-columns: repeat(var(--ytfree-strip-count, 5), minmax(0, 1fr));
   gap: 0;
@@ -5330,8 +5316,10 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-.ytfree-layout-row .ytfree-transport-row {
-  gap: 64px;
+/* Back and Forward live on the row now; the picture's pair is only for the
+   plugin's fullscreen, where the row is gone (2026-12-14). */
+.ytfree-layout-row:not(.is-immersive) .ytfree-transport-row {
+  display: none;
 }
 
 /* The plugin's own fullscreen is the picture alone, as YouTube's is: the row

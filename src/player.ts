@@ -1696,9 +1696,10 @@ export class YtFreePlayer {
 
   /**
    * One row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
-   * the left, Play in the middle, Share, Options and Hub on the right. The
-   * picture keeps only what a tap brings up — Back 10 and Forward 10 at its
-   * centre, Picture-in-Picture in its top-right corner, and the seek row with
+   * the left, Back 10 / Play / Forward 10 in the middle, Share and Options on
+   * the right (Hub moved to the far right of the sections line below it, and
+   * Back/Forward onto the row, 2026-12-14). The picture keeps only what a tap
+   * brings up — Picture-in-Picture in its top-right corner and the seek row with
    * Fullscreen at its end — and the purple progress line while those are down.
    * YouTube's player (the old HD button) is a switch in Options now.
    *
@@ -1718,56 +1719,28 @@ export class YtFreePlayer {
     if (pip) top.appendChild(pip);
     const full = pick("ytfree-btn-fullscreen");
     if (full) seek.appendChild(full);
+    // Back 10 and Forward 10 on the row, either side of Play (Isaiah,
+    // 2026-12-14: "move the forward backwards 10 seconds buttons onto the
+    // controls bar"). The same 10-second arrows the picture used; the picture
+    // keeps its own pair only in the plugin's fullscreen, where the row is gone.
+    for (const [cls, icon] of [
+      ["ytfree-btn-back", BACK10_ICON],
+      ["ytfree-btn-forward", FORWARD10_ICON],
+    ] as const) {
+      // The loop with 10 inside it, and no text beside it (Isaiah, 2026-12-14).
+      const el = pick(cls);
+      if (!el || el.tagName !== "BUTTON") continue;
+      el.querySelector(".ytfree-btn-badge")?.remove();
+      this.paint(el as HTMLButtonElement, cls === "ytfree-btn-back" ? "−10s" : "+10s", icon);
+    }
     // Pressing either is using the controls, so they stay up.
     for (const host of [top, seek]) {
       host.addEventListener("click", () => this.showTransport?.());
     }
 
-    // Hub last on the right: the far end of the row (Isaiah, 2026-12-13). It
-    // stays showing over YouTube's player, like the way back beside Play.
-    const hub = this.options.onOpenHub;
-    if (hub) {
-      const el = bar.createEl("button", {
-        cls: "ytfree-btn ytfree-side-right ytfree-btn-hub",
-        attr: { type: "button", title: "Back to the hub", "aria-label": "Back to the hub" },
-      });
-      this.paint(el, "Hub", "layout-grid");
-      el.addEventListener("click", (e) => {
-        e.preventDefault();
-        hub();
-      });
-    }
-
-    // Collapsed, the picture folds away and the row stays — with a slim seek
-    // bar under it, because the one on the picture went with the picture.
-    if (this.options.onToggleCollapse) {
-      const range = bar.createEl("input", {
-        cls: "ytfree-rowseek",
-        attr: { type: "range", min: "0", max: "1000", step: "1", value: "0", "aria-label": "Seek" },
-      });
-      let dragging = false;
-      const paint = (): void => {
-        if (dragging) return;
-        const d = this.video.duration;
-        const at = Number.isFinite(d) && d > 0 ? Math.round((this.video.currentTime / d) * 1000) : 0;
-        range.value = String(at);
-        range.style.setProperty("--ytfree-seek-fill", `${at / 10}%`);
-      };
-      for (const event of ["timeupdate", "durationchange", "seeked", "emptied", "loadedmetadata"]) {
-        this.video.addEventListener(event, paint);
-      }
-      range.addEventListener("input", () => {
-        dragging = true;
-        range.style.setProperty("--ytfree-seek-fill", `${Number(range.value) / 10}%`);
-      });
-      range.addEventListener("change", () => {
-        dragging = false;
-        const d = this.video.duration;
-        if (Number.isFinite(d) && d > 0) this.video.currentTime = (Number(range.value) / 1000) * d;
-        paint();
-      });
-      paint();
-    }
+    // Collapsed, the picture folds away and the row stays, with no seek bar
+    // under it (Isaiah, 2026-12-14: "remove the progress slider from the
+    // collapsed video viewer").
   }
 
   /**
@@ -1786,8 +1759,8 @@ export class YtFreePlayer {
 
   /**
    * The row under the bar, with our controls: the note's sections — icon over
-   * label, no outline (Isaiah's pick, 2026-11-26). Hub went back to the bar,
-   * at its right end, on 2026-12-13.
+   * label, no outline (Isaiah's pick, 2026-11-26) — then Hub at the far right
+   * (2026-12-14; it was on the row under the picture for a day).
    */
   private buildStrip(): void {
     const jump = this.options.onJump;
@@ -1830,6 +1803,14 @@ export class YtFreePlayer {
           el.setAttribute("aria-label", "Go to this moment in the transcript and follow along");
         }
       }
+    }
+    // Hub at the far right of this line, after Transcript (Isaiah, 2026-12-14:
+    // "it sits on the description line on the far right side, not the
+    // controls line").
+    const hub = this.options.onOpenHub;
+    if (hub) {
+      const el = add("Hub", "layout-grid", "Back to the hub", hub);
+      el.addClass("ytfree-btn-hub");
     }
     row.style.setProperty("--ytfree-strip-count", String(row.querySelectorAll(":scope > button").length));
   }
