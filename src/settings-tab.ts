@@ -239,6 +239,26 @@ export class YtFreeSettingTab extends PluginSettingTab {
         folded: true,
         groups: [{ rows: this.advancedRows(desktopApp) }],
       },
+      {
+        name: "Help and feedback",
+        desc: "Report a bug, suggest an idea, or send feedback.",
+        groups: [{ rows: this.feedbackRows() }],
+      },
+    ];
+  }
+
+  /** docs/V1-SCOPE-FEEDBACK.md: one button to the Send feedback screen. */
+  private feedbackRows(): Row[] {
+    return [
+      {
+        name: "Send feedback or report a bug",
+        desc: "Opens a short form. Your report becomes a GitHub issue you review before sending, or you can copy it instead.",
+        aliases: ["bug", "report", "feedback", "idea", "suggestion", "help", "contact"],
+        build: (setting) =>
+          setting.addButton((button) =>
+            button.setButtonText("Send feedback").onClick(() => this.plugin.openFeedback()),
+          ),
+      },
     ];
   }
 
@@ -749,6 +769,15 @@ export class YtFreeSettingTab extends PluginSettingTab {
         "Writes what the player does to the developer console, and adds a command that lists this session's YouTube requests. Turn on only to report a bug.",
         () => plugin.refreshPinnedPlayers(),
       ),
+      {
+        ...this.toggle(
+          "checkForUpdates",
+          "Check for plugin updates",
+          "Once a day, look up the newest release on GitHub and show a notice in the hub when an update is available. Off, nothing is checked.",
+          () => plugin.updateChecker.settingChanged(),
+        ),
+        aliases: ["update", "new version"],
+      },
     );
     return rows;
   }

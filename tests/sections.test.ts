@@ -9,6 +9,7 @@ import {
   normaliseHeadings,
   notesWriteTarget,
   sectionEnd,
+  untagDescription,
 } from "../src/sections.ts";
 
 /** A current note, with line numbers that the assertions below count on. */
@@ -167,4 +168,35 @@ test("notesWriteTarget adds a line when every line under Notes has text", () => 
 test("notesWriteTarget treats the reader's own headings as part of Notes", () => {
   const note = "# Notes\nintro\n## Key points\n- one\n\n# Video Transcript\nwords";
   assert.deepEqual(notesWriteTarget(note, 0), { cursor: { line: 4, ch: 0 }, insertAt: null });
+});
+
+test("untagDescription escapes hashtags in the description only", () => {
+  const note = [
+    "---",
+    "tags: [video]",
+    "---",
+    "# Notes",
+    "my #idea stays a tag",
+    "# Video Description",
+    "Watch more #shorts https://x.com/#top",
+    "# SECTION from an old note",
+    "#sponsored",
+    "~~~",
+    "#in-a-fence",
+    "~~~",
+    "# Video Transcript",
+    "they said #hashtag",
+  ].join("\n");
+  const out = untagDescription(note).split("\n");
+  assert.equal(out[4], "my #idea stays a tag");
+  assert.equal(out[6], "Watch more \\#shorts https://x.com/#top");
+  assert.equal(out[8], "\\#sponsored");
+  assert.equal(out[10], "#in-a-fence");
+  assert.equal(out[13], "they said #hashtag");
+  assert.equal(untagDescription(untagDescription(note)), untagDescription(note));
+});
+
+test("untagDescription leaves a note with no description section unchanged", () => {
+  const note = "# Notes\n#mine";
+  assert.equal(untagDescription(note), note);
 });

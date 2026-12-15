@@ -17,6 +17,7 @@ import { requestUrl } from "obsidian";
 import { isAgeGatedAnswer, reportAgeRestricted } from "./age-restricted.ts";
 import { botCheck, isBotCheckPlayability } from "./bot-check.ts";
 import { trimPlayerAnswer } from "./answer-trim.ts";
+import { streamLog } from "./stream-log.ts";
 import { InfoCache } from "./info-cache.ts";
 import type { AnswerStore } from "./info-cache.ts";
 import { governor } from "./request-governor.ts";
@@ -56,6 +57,29 @@ import type {
 // the live smoke test can send the same request this file sends.
 export * from "./innertube-context.ts";
 
+const VISITOR_KEY = "ytfree-visitor-id";
+let visitorMemo: string | null = null;
+
+/** The visitor id from YouTube's last answer, kept on this device only. */
+function visitorId(): string | null {
+  if (visitorMemo) return visitorMemo;
+  try {
+    visitorMemo = window.localStorage.getItem(VISITOR_KEY);
+  } catch {
+    visitorMemo = null;
+  }
+  return visitorMemo;
+}
+
+function rememberVisitorId(id: string): void {
+  visitorMemo = id;
+  try {
+    window.localStorage.setItem(VISITOR_KEY, id);
+  } catch {
+    // Kept for this session only.
+  }
+}
+
 /** A request that never reached a parseable response. */
 export class InnertubeError extends Error {}
 
@@ -71,6 +95,12 @@ export async function callInnertube(
   safe = false,
 ): Promise<unknown> {
   const { ctx, ua } = CLIENTS[client];
+  // The extra phone clients go with the visitor id YouTube itself handed out
+  // (2026-12-14): sent bare, VISIONOS and ANDROID_VR met a bot check on
+  // Isaiah's iPhone while ANDROID answered. Every YouTube app sends one.
+  const visitor = client === "visionos" || client === "android_vr" ? visitorId() : null;
+  const context = requestContext(ctx, safe);
+  if (visitor) (context.client as Record<string, unknown>).visitorData = visitor;
   let response;
   const sentAt = Date.now();
   try {
@@ -79,8 +109,12 @@ export async function callInnertube(
       requestUrl({
         url,
         method: "POST",
-        headers: { "Content-Type": "application/json", "User-Agent": ua },
-        body: JSON.stringify({ ...body, context: requestContext(ctx, safe) }),
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": ua,
+          ...(visitor ? { "X-Goog-Visitor-Id": visitor } : {}),
+        },
+        body: JSON.stringify({ ...body, context }),
         // Handled here, so a 4xx reads as a network failure rather than throwing
         // an Obsidian error object at the caller.
         throw: false,
@@ -100,10 +134,21 @@ export async function callInnertube(
   } catch {
     throw new InnertubeError("YouTube's response was not JSON.");
   }
+  const handed = (parsed as { responseContext?: { visitorData?: unknown } })?.responseContext?.visitorData;
+  if (typeof handed === "string" && handed && !visitor) rememberVisitorId(handed);
   // The bot check arrives as an ordinary 200 with a refusal inside. Seen here,
   // once, it pauses every automatic request (GitHub #31).
   const status = (parsed as { playabilityStatus?: { status?: unknown; reason?: unknown } })?.playabilityStatus;
-  if (status && isBotCheckPlayability(status.status, status.reason)) botCheck.trip();
+  // VISIONOS answered Isaiah's iPhone with a bot check while ANDROID still
+  // answered (2026-12-14): a refusal from one of the extra phone clients is
+  // about that client, so it moves the walk on instead of pausing everything.
+  // ANDROID (and WEB, for the heatmap) still speak for the network.
+  if (status && isBotCheckPlayability(status.status, status.reason) && client !== "android" && client !== "web") {
+    streamLog(`bot check from ${client} (visitor id ${visitor ? "sent" : "none yet"}): trying the next client, no pause`);
+  } else if (status && isBotCheckPlayability(status.status, status.reason)) {
+    streamLog(`bot check from ${client}: pausing requests`);
+    botCheck.trip();
+  }
   // A playable answer during a bot-check pause ends it (GitHub #66).
   else if (status?.status === "OK") botCheck.succeeded(sentAt);
   // An age gate, wherever the player call came from, is remembered so the
