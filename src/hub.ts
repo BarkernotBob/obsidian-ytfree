@@ -1485,9 +1485,6 @@ interface CardButton {
  * and the way back to it is remembering its title. Second rather than last
  * because that is how often it is the answer. See issue 046.
  */
-/** The lists that are pills on a phone; the rest are under More (Isaiah, 2026-12-15). */
-const PHONE_PILLS: readonly HubFilter[] = ["new", "kept", "all"];
-
 const FILTER_LABELS: ReadonlyArray<readonly [HubFilter, string]> = [
   ["new", "Inbox"],
   ["progress", "In progress"],
@@ -1498,6 +1495,9 @@ const FILTER_LABELS: ReadonlyArray<readonly [HubFilter, string]> = [
   ["history", "History"],
   ["all", "Everything"],
 ];
+
+/** The lists that are pills on a phone; the rest are under More (Isaiah, 2026-12-15). */
+const PHONE_PILLS: readonly HubFilter[] = ["new", "kept", "all"];
 
 /**
  * What each list contains, said in a sentence rather than implied by a word.
@@ -2716,7 +2716,7 @@ export class HubView extends ItemView {
     this.menuButtonEl?.toggleClass("is-open", open);
     this.menuButtonEl?.setAttribute("aria-expanded", String(open));
     // Reopening starts at the top rather than wherever the channel list was
-    // left, which is what makes the filter chips reachable every time.
+    // left, which is what makes the filter box reachable every time.
     if (open) this.menuEl.scrollTop = 0;
   }
 
