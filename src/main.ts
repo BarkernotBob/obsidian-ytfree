@@ -1,6 +1,8 @@
 import { Prec } from "@codemirror/state";
+import { setStreamLog } from "./stream-log";
 import { EditorView } from "@codemirror/view";
 import {
+  apiVersion,
   FileSystemAdapter,
   MarkdownPostProcessorContext,
   MarkdownRenderChild,
@@ -24,6 +26,7 @@ import {
 } from "./capture";
 import { findTimestamps, seekLinkAt, seekModeFromHref } from "./description";
 import { liveTimestampAt, liveTimestamps } from "./live-timestamps.ts";
+import { detailsCard } from "./details-card.ts";
 import {
   HANDOFF_ACTION,
   HANDOFF_VIEWS,
@@ -50,6 +53,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from "./settings.ts";
 import { YtFreeSettingTab } from "./settings-tab.ts";
 import type { YtFreeSettings } from "./settings.ts";
 import { appLocalCopy } from "./synced-file.ts";
+import { LATEST_MANIFEST_URL, UpdateChecker } from "./update-check.ts";
 import { ProgressStore } from "./progress-store";
 import { HistoryStore } from "./history-store.ts";
 import type { HistoryMeta } from "./history.ts";
@@ -99,7 +103,7 @@ import { InfoCache } from "./info-cache.ts";
 import type { AnswerStore } from "./info-cache.ts";
 import { trimYtDlpInfo } from "./answer-trim.ts";
 import { governor } from "./request-governor.ts";
-import { pollIsDue } from "./subscriptions.ts";
+import { formatDuration, pollIsDue } from "./subscriptions.ts";
 import type { VideoNote } from "./subscriptions.ts";
 import { cachedProvider, desktopResolve, mobileResolve } from "./play-provider.ts";
 import type { DesktopSources } from "./play-provider.ts";
@@ -127,6 +131,17 @@ import {
   YtDlpMissingError,
 } from "./stream";
 import type { StreamProvider } from "./stream";
+import { FeedbackModal } from "./feedback-modal";
+import { recordPlaybackError } from "./feedback";
+import type { FeedbackEnv, FeedbackKind } from "./feedback";
+
+/** "Dec 4, 2026" for an ISO date or date-time; the text as given if it is not one. */
+function uploadDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return value;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
 
 /** A frontmatter field's first value: the field itself, or its first item when it is a list. */
 function firstValue(field: unknown): unknown {
@@ -191,6 +206,8 @@ function localStore(key: string): AnswerStore {
 const HANDOFF_PLAYER_WAIT_MS = 8_000;
 
 const TIDY_SETTLE_MS = 60_000;
+/** How long after start the daily update check waits, so it never competes with opening the vault. */
+const UPDATE_CHECK_DELAY_MS = 10_000;
 const TIDY_INTERVAL_MS = 24 * 3600_000;
 
 /** The rendered timestamp link an event landed on, or null. */
@@ -519,6 +536,8 @@ export default class YtFreePlugin extends Plugin {
   subscriptions!: SubscriptionsStore;
   /** Where each video got to, so reopening a note does not start at 0:00. */
   progress!: ProgressStore;
+  /** "A newer version is out" for the hub (see `update-check.ts`). */
+  updateChecker!: UpdateChecker;
   /** Every video you have watched, and for how long (GitHub #48). Never pruned. */
   history!: HistoryStore;
   /** What a Preview sheet said about its video, for history: a search result has no hub row or note. */
@@ -541,6 +560,9 @@ export default class YtFreePlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    this.setupUpdateCheck();
+    // Why a video played where it did, in youtube-player-log.txt (2026-12-14).
+    setStreamLog((line) => this.youtubeLog(line));
     // A bot-check pause outlives a reload (GitHub #31): it is about this
     // network, so it lives on this device, never in the synced vault.
     botCheck.attach({
@@ -613,6 +635,15 @@ export default class YtFreePlugin extends Plugin {
         if (!this.settings.linkifyTimestamps) return null;
         if (!view.state.field(editorLivePreviewField, false)) return null;
         return this.videoIdForNote(view.state.field(editorInfoField, false)?.file?.path);
+      }),
+      // The video's title, length, upload date and channel at the top of its
+      // open description (Isaiah, 2026-12-13) — no longer a row under the player.
+      detailsCard((state) => {
+        if (!state.field(editorLivePreviewField, false)) return null;
+        const path = state.field(editorInfoField, false)?.file?.path;
+        const videoId = this.videoIdForNote(path);
+        if (!path || !videoId) return null;
+        return { key: `${path}\n${videoId}`, render: (host) => this.renderDetailsCard(host, videoId, path) };
       }),
       Prec.highest(
         EditorView.inputHandler.of((view, from, to, text) =>
@@ -1163,6 +1194,29 @@ export default class YtFreePlugin extends Plugin {
    * index is thousands of rows, and settings should not be rewritten every time
    * a poll lands.
    */
+  /**
+   * The update notice. Device-local (never synced) because what is installed,
+   * and what was dismissed, is per device. A few seconds after start, so it
+   * never competes with opening the vault; then an hourly "is a day up yet".
+   */
+  private setupUpdateCheck(): void {
+    this.updateChecker = new UpdateChecker({
+      installed: this.manifest.version,
+      appVersion: apiVersion,
+      storage: {
+        read: (key) => this.app.loadLocalStorage(key) as unknown,
+        write: (key, value) => this.app.saveLocalStorage(key, value),
+      },
+      fetchManifest: async () => (await requestUrl({ url: LATEST_MANIFEST_URL, throw: true })).json as unknown,
+      enabled: () => this.settings.checkForUpdates,
+      log: (message) => console.debug(`YouTube for You: ${message}`),
+    });
+    this.app.workspace.onLayoutReady(() => {
+      this.registerInterval(window.setTimeout(() => void this.updateChecker.checkIfDue(), UPDATE_CHECK_DELAY_MS));
+    });
+    this.registerInterval(window.setInterval(() => void this.updateChecker.checkIfDue(), 60 * 60 * 1000));
+  }
+
   private setupSubscriptions(): void {
     this.registerView(
       HUB_VIEW_TYPE,
@@ -1189,6 +1243,10 @@ export default class YtFreePlugin extends Plugin {
           () => this.videoNotes(),
           // The History list and its stats line (GitHub #48).
           this.history,
+          // Send feedback, at the foot of the channel list (docs/V1-SCOPE-FEEDBACK.md).
+          () => this.openFeedback(),
+          // "A newer version is out" above the list.
+          this.updateChecker,
         ),
     );
 
@@ -1251,6 +1309,13 @@ export default class YtFreePlugin extends Plugin {
       name: "Show YouTube requests this session",
       checkCallback: (checking) =>
         this.developerCommand(checking, () => new Notice(`YouTube for You: ${governor.summary()}.`, 10000)),
+    });
+
+    // docs/V1-SCOPE-FEEDBACK.md: the way in for someone with a bug or an idea.
+    this.addCommand({
+      id: "send-feedback",
+      name: "Send feedback or report a bug",
+      callback: () => this.openFeedback(),
     });
 
     this.addCommand({
@@ -1503,7 +1568,9 @@ export default class YtFreePlugin extends Plugin {
       );
     }
 
-    if (removed > 0) {
+    // An automatic sweep is silent (Isaiah asked for no notice; each removal
+    // is still logged above). Running the command by hand still reports.
+    if (removed > 0 && !quiet) {
       new Notice(
         `YouTube for You: moved ${removed} watched video note${removed === 1 ? "" : "s"} with nothing written in ${removed === 1 ? "it" : "them"} to the trash.`,
       );
@@ -1663,6 +1730,29 @@ export default class YtFreePlugin extends Plugin {
       await new Promise((resolve) => window.setTimeout(resolve, 250));
     }
     new Notice(`YouTube for You: opened the note, but could not start it at ${formatTimestamp(seconds)}.`);
+  }
+
+  /**
+   * The card at the top of an open Video Description: the whole title, its
+   * length and upload date, and the channel row under them. Read from the
+   * note's frontmatter and the hub's row; nothing is fetched to draw it.
+   */
+  private renderDetailsCard(host: HTMLElement, videoId: string, path: string): void {
+    const note = this.app.vault.getAbstractFileByPath(path);
+    if (!(note instanceof TFile)) return;
+    const fm = this.app.metadataCache.getFileCache(note)?.frontmatter;
+    const item = this.subscriptions.itemFor(videoId);
+    const text = (value: unknown): string => {
+      const first: unknown = firstValue(value);
+      return typeof first === "string" || typeof first === "number" ? String(first).trim() : "";
+    };
+    const title = text(fm?.title) || item?.title || note.basename;
+    host.createDiv({ cls: "ytfree-details-title", text: title });
+    const length = text(fm?.length) || formatDuration(item?.durationSeconds);
+    const published = uploadDate(text(fm?.published) || item?.published || "");
+    const facts = [length, published].filter(Boolean).join(" · ");
+    if (facts) host.createDiv({ cls: "ytfree-details-facts", text: facts });
+    this.buildChannelRow(host, videoId, note);
   }
 
   /**
@@ -2198,13 +2288,17 @@ export default class YtFreePlugin extends Plugin {
       }
       // Not loaded yet: the note has frontmatter at least.
       if (!content.trim() && view.getMode() === "source") return false;
-      try {
-        view.setEphemeralState({ scroll: 0 });
-      } catch {
+      // Just past Properties when a player is pinned over the note, so they
+      // show only when the reader scrolls up for them (Isaiah, 2026-12-13).
+      if (!this.scrollPastProperties(view)) {
         try {
-          foldableMode(view).applyScroll?.(0);
+          view.setEphemeralState({ scroll: 0 });
         } catch {
-          /* leave it where it is */
+          try {
+            foldableMode(view).applyScroll?.(0);
+          } catch {
+            /* leave it where it is */
+          }
         }
       }
       if (!Platform.isDesktopApp) {
@@ -2228,6 +2322,35 @@ export default class YtFreePlugin extends Plugin {
       window.setTimeout(settle, 300);
     };
     attempt();
+  }
+
+  /**
+   * Scroll a note with a pinned player to just below its Properties block.
+   *
+   * False when there is nothing to scroll past (no player, Properties hidden or
+   * not drawn yet), and the caller puts the note at its top as before. A note
+   * whose sections all start folded is often shorter than the screen, so it
+   * gets just enough room at its end to scroll that far — the
+   * `--ytfree-open-room` rule in styles.css.
+   */
+  private scrollPastProperties(view: MarkdownView): boolean {
+    if (!view.contentEl.hasClass("ytfree-has-docked")) return false;
+    const scroller =
+      view.getMode() === "preview"
+        ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-view")
+        : view.contentEl.querySelector<HTMLElement>(".markdown-source-view .cm-scroller");
+    const props = scroller?.querySelector<HTMLElement>(".metadata-container");
+    if (!scroller || !props || props.offsetHeight === 0) return false;
+    const target = Math.ceil(
+      props.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop,
+    );
+    if (target <= 0) return false;
+    // Measured without any room left from the note this view showed before.
+    scroller.style.removeProperty("--ytfree-open-room");
+    const short = target - (scroller.scrollHeight - scroller.clientHeight);
+    if (short > 0) scroller.style.setProperty("--ytfree-open-room", `${short}px`);
+    scroller.scrollTop = target;
+    return true;
   }
 
   /**
@@ -3148,15 +3271,15 @@ export default class YtFreePlugin extends Plugin {
    * the paragraph you just asked to read. The paragraph is marked the way
    * Obsidian marks the target of any link instead — the yellow flash.
    */
-  private jumpToTranscript(seconds: number): void {
+  private jumpToTranscript(seconds: number, quiet = false): boolean {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view) return;
+    if (!view) return false;
 
     const content = view.data;
     const line = transcriptLineFor(content, seconds);
     if (line === null) {
-      new Notice("YouTube for You: this note has no transcript to jump to yet.");
-      return;
+      if (!quiet) new Notice("YouTube for You: this note has no transcript to jump to yet.");
+      return false;
     }
 
     // The transcript is folded by default and folded again by every second tap
@@ -3176,6 +3299,7 @@ export default class YtFreePlugin extends Plugin {
     };
     if (unfolded) window.setTimeout(land, 0);
     else land();
+    return true;
   }
 
   /**
@@ -3314,6 +3438,7 @@ export default class YtFreePlugin extends Plugin {
     };
     this.follow = follow;
     this.markFollowedLine(view, line);
+    entry.player.setFollowing(true);
   }
 
   /** One step of the follow: which paragraph now, and has it changed? */
@@ -3380,6 +3505,7 @@ export default class YtFreePlugin extends Plugin {
     this.follow = null;
     window.clearInterval(follow.timer);
     follow.release();
+    follow.entry.player.setFollowing(false);
   }
 
   /**
@@ -3802,6 +3928,9 @@ export default class YtFreePlugin extends Plugin {
         // builds its own `.ytfree-stage` around the video, which is what the
         // line needs to be able to sit on the picture's bottom edge.
         mediaHost: mobile ? media : undefined,
+        // Ours everywhere, tools on the picture's top row (Isaiah, 2026-11-27
+        // and 2026-12-06).
+        ownTransport: true,
         // Phones only. A desktop has a mouse on the native scrubber and no host
         // gesture to take the movement away in the first place.
         dragSeek: mobile,
@@ -3835,8 +3964,14 @@ export default class YtFreePlugin extends Plugin {
         // paragraph of about twenty seconds, so shifting the query back five
         // would sometimes land on the paragraph *before* the words on screen,
         // which is the one thing this control must never do.
+        // The strip's Transcript button: this moment, followed. A note with no
+        // timed paragraphs yet still gets its Transcript heading.
         onJumpToMoment:
-          noteFile instanceof TFile ? (seconds) => this.jumpToTranscript(seconds) : undefined,
+          noteFile instanceof TFile
+            ? (seconds) => {
+                if (!this.jumpToTranscript(seconds, true)) this.jumpToSection(noteFile, "transcript");
+              }
+            : undefined,
         // Where you got to last time, and where you are getting to now. Read
         // through the store on each call rather than captured once, so a video
         // open in two panes agrees with itself.
@@ -3856,6 +3991,9 @@ export default class YtFreePlugin extends Plugin {
         // Two ways out of the player and into its settings: the whole screen,
         // and the four dials you actually change while something is playing.
         onOpenSettings: () => this.openSettingsTab(),
+        // Under it in the pop-out (Isaiah, 2026-12-06): something just went
+        // wrong with a video, and this is where you are when it does.
+        onFeedback: () => this.openFeedback("bug"),
         // Back to the hub (Isaiah, 2026-11-12). A note stays open and keeps
         // playing behind the hub tab; Preview closes its sheet first, which
         // stops the video unless it is in Picture-in-Picture.
@@ -3945,9 +4083,6 @@ export default class YtFreePlugin extends Plugin {
     };
     if (preview) this.preview = entry;
     else this.players.set(videoId, entry);
-    // The channel, under the controls, in a note — never in Preview, which has
-    // its own channel link (docs/V1-SCOPE-MANAGE-SUBSCRIPTIONS.md, S4).
-    if (!preview && noteFile instanceof TFile) this.buildChannelRow(wrapper, videoId, noteFile);
     player.video.addEventListener("play", () => {
       // A preview never claims this. It is what "the player a timestamp belongs
       // to" falls back to, and a preview has no note to write one into.
@@ -4317,6 +4452,27 @@ export default class YtFreePlugin extends Plugin {
    * sentence telling you where to go by hand rather than a button that does
    * nothing.
    */
+  /** The Send feedback screen (docs/V1-SCOPE-FEEDBACK.md). */
+  openFeedback(kind?: FeedbackKind): void {
+    new FeedbackModal(this.app, this.feedbackEnv(), kind).open();
+  }
+
+  private feedbackEnv(): FeedbackEnv {
+    const os = Platform.isIosApp
+      ? "iOS"
+      : Platform.isAndroidApp
+        ? "Android"
+        : Platform.isMacOS
+          ? "macOS"
+          : Platform.isWin
+            ? "Windows"
+            : Platform.isLinux
+              ? "Linux"
+              : "Unknown";
+    const device = Platform.isPhone ? "phone" : Platform.isTablet ? "tablet" : "desktop";
+    return { pluginVersion: this.manifest.version, obsidianVersion: apiVersion, os, device };
+  }
+
   private openSettingsTab(): void {
     const setting = (
       this.app as unknown as {
@@ -4672,6 +4828,7 @@ export default class YtFreePlugin extends Plugin {
           // the same dead connection at every retry without asking the network.
           started = null;
           resolved = null;
+          recordPlaybackError(err instanceof Error ? err.message : String(err));
           poster.disabled = false;
           setStatus(null);
           // A Play pressed while this was resolving is waiting on a stream that
@@ -4680,7 +4837,7 @@ export default class YtFreePlugin extends Plugin {
           // Every stream tier failed for this video, or a bot-check pause is
           // on: YouTube's player plays it, in place (#43).
           if (needsYouTubePlayer(err)) {
-            void player.handToYouTube().then((ok) => {
+            void player.handToYouTube(`first Play: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`).then((ok) => {
               if (ok) {
                 uncover();
                 started = Promise.resolve();

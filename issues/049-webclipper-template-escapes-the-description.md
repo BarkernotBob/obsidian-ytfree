@@ -89,3 +89,9 @@ properly; duplicating that badly in a template is the actual problem.
 - Small, self-contained, and only bites if the Web Clipper is still part of the
   workflow. Worth confirming that before spending anything on it — if the
   clipper route is dead, deleting the template is the whole fix.
+- 2026-12-07 (#160): the template also escapes would-be tags (`#shorts` → `\#shorts`) with a
+  regex `replace` before `blockquote`, the same rule as the plugin's `escapeHashtags` (#159)
+  (start of text, or after a space/bracket/quote; URL fragments like `page.html#top` untouched).
+  A backslash is written `\\\\` in the template text (four in the JSON file's own escaping is
+  eight): the clipper's engine (Knap) unescapes regexes once and replacements twice.
+  `tests/webclipper-template.test.ts` locks it.

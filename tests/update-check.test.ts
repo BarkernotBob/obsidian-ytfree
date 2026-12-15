@@ -1,0 +1,140 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  CHECK_EVERY_MS,
+  DISMISSED_KEY,
+  RECORD_KEY,
+  UpdateChecker,
+  checkDue,
+  compareVersions,
+  parseManifest,
+  versionToAnnounce,
+} from "../src/update-check.ts";
+import { DEFAULT_SETTINGS, sanitizeSettings } from "../src/settings.ts";
+
+function memory(): { data: Map<string, unknown>; read(k: string): unknown; write(k: string, v: unknown): void } {
+  const data = new Map<string, unknown>();
+  return { data, read: (k) => data.get(k) ?? null, write: (k, v) => void data.set(k, v) };
+}
+
+const manifest = (version: string, minAppVersion = "1.8.7"): unknown => ({ id: "ytfree", version, minAppVersion });
+
+test("versions compare by number, not as text", () => {
+  assert.ok(compareVersions("0.2.10", "0.2.9") > 0);
+  assert.ok(compareVersions("0.3.0", "0.2.99") > 0);
+  assert.equal(compareVersions("0.2.2", "0.2.2"), 0);
+  assert.equal(compareVersions("1.0", "1.0.0"), 0);
+  assert.ok(compareVersions("0.2.2", "0.2.3") < 0);
+});
+
+test("a day between checks, and a clock that went back checks again", () => {
+  assert.equal(checkDue(null, 1000), true);
+  const rec = { checkedAt: 10_000, latest: "0.2.2", minAppVersion: null };
+  assert.equal(checkDue(rec, 10_000 + CHECK_EVERY_MS - 1), false);
+  assert.equal(checkDue(rec, 10_000 + CHECK_EVERY_MS), true);
+  assert.equal(checkDue(rec, 5), true);
+});
+
+test("only a newer, undismissed, installable version is announced", () => {
+  const rec = (latest: string, min: string | null = null) => ({ checkedAt: 0, latest, minAppVersion: min });
+  assert.equal(versionToAnnounce("0.2.2", rec("0.2.3"), null, "1.13.1"), "0.2.3");
+  assert.equal(versionToAnnounce("0.2.2", rec("0.2.2"), null, "1.13.1"), null);
+  assert.equal(versionToAnnounce("0.2.3", rec("0.2.2"), null, "1.13.1"), null);
+  assert.equal(versionToAnnounce("0.2.2", rec("0.2.3"), "0.2.3", "1.13.1"), null);
+  assert.equal(versionToAnnounce("0.2.2", rec("0.2.4"), "0.2.3", "1.13.1"), "0.2.4");
+  assert.equal(versionToAnnounce("0.2.2", rec("0.2.3", "1.14.0"), null, "1.13.1"), null);
+  assert.equal(versionToAnnounce("0.2.2", null, null, "1.13.1"), null);
+});
+
+test("a manifest that is not ours, or has no real version, is ignored", () => {
+  assert.deepEqual(parseManifest(manifest("0.2.3")), { version: "0.2.3", minAppVersion: "1.8.7" });
+  assert.equal(parseManifest({ id: "other", version: "9.9.9" }), null);
+  assert.equal(parseManifest({ id: "ytfree", version: "<b>" }), null);
+  assert.equal(parseManifest("nope"), null);
+});
+
+test("checker: checks once a day, announces, and dismissing hides until the next version", async () => {
+  const storage = memory();
+  let now = 1_000_000;
+  let latest = "0.2.3";
+  let fetches = 0;
+  const checker = new UpdateChecker({
+    installed: "0.2.2",
+    appVersion: "1.13.1",
+    storage,
+    fetchManifest: async () => {
+      fetches++;
+      return manifest(latest);
+    },
+    enabled: () => true,
+    now: () => now,
+  });
+  let changes = 0;
+  checker.onChange(() => changes++);
+
+  assert.equal(checker.available(), null);
+  await checker.checkIfDue();
+  assert.equal(fetches, 1);
+  assert.equal(checker.available(), "0.2.3");
+  assert.equal(changes, 1);
+
+  await checker.checkIfDue();
+  assert.equal(fetches, 1, "not again within a day");
+
+  checker.dismiss();
+  assert.equal(storage.data.get(DISMISSED_KEY), "0.2.3");
+  assert.equal(checker.available(), null);
+
+  latest = "0.2.4";
+  now += CHECK_EVERY_MS;
+  await checker.checkIfDue();
+  assert.equal(fetches, 2);
+  assert.equal(checker.available(), "0.2.4");
+});
+
+test("checker: a failed check keeps yesterday's answer and logs, never throws", async () => {
+  const storage = memory();
+  storage.write(RECORD_KEY, { checkedAt: 0, latest: "0.2.3", minAppVersion: null });
+  const logs: string[] = [];
+  const checker = new UpdateChecker({
+    installed: "0.2.2",
+    appVersion: "1.13.1",
+    storage,
+    fetchManifest: async () => {
+      throw new Error("offline");
+    },
+    enabled: () => true,
+    now: () => CHECK_EVERY_MS * 2,
+    log: (m) => logs.push(m),
+  });
+  await checker.checkIfDue();
+  assert.equal(checker.available(), "0.2.3");
+  assert.equal(logs.length, 1);
+  assert.equal((storage.data.get(RECORD_KEY) as { checkedAt: number }).checkedAt, CHECK_EVERY_MS * 2);
+});
+
+test("checker: switched off, nothing is fetched and nothing shown", async () => {
+  const storage = memory();
+  storage.write(RECORD_KEY, { checkedAt: 0, latest: "0.2.3", minAppVersion: null });
+  let fetches = 0;
+  const checker = new UpdateChecker({
+    installed: "0.2.2",
+    appVersion: "1.13.1",
+    storage,
+    fetchManifest: async () => {
+      fetches++;
+      return manifest("0.2.4");
+    },
+    enabled: () => false,
+    now: () => CHECK_EVERY_MS * 5,
+  });
+  await checker.checkIfDue();
+  assert.equal(fetches, 0);
+  assert.equal(checker.available(), null);
+});
+
+test("the setting is on by default and survives a saved data.json", () => {
+  assert.equal(DEFAULT_SETTINGS.checkForUpdates, true);
+  assert.equal(sanitizeSettings({}).checkForUpdates, true);
+  assert.equal(sanitizeSettings({ checkForUpdates: false }).checkForUpdates, false);
+});

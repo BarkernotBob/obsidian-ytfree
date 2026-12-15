@@ -21,15 +21,10 @@
  * the app around it. This file is only the request.
  */
 
+import { Platform } from "obsidian";
 import { CLIENTS, fetchPlayer } from "../innertube.ts";
 import type { ResolvedStream } from "../stream.ts";
-import {
-  hlsManifest,
-  MobileResolveError,
-  pickMuxedFormat,
-  playabilityFailure,
-  toStream,
-} from "./player-response.ts";
+import { MobileResolveError, resolveFromClients } from "./player-response.ts";
 import type { PlayerResponse } from "./player-response.ts";
 
 export * from "./player-response.ts";
@@ -59,23 +54,9 @@ async function callPlayer(videoId: string, client: keyof typeof CLIENTS): Promis
  * through the vault would 403 the moment the phone is on cellular. Resolution
  * has to happen on the device that plays.
  */
-export async function resolveMobileStream(videoId: string): Promise<ResolvedStream> {
-  const android = await callPlayer(videoId, "android");
-
-  const problem = playabilityFailure(android);
-  if (problem) throw problem;
-
-  const muxed = pickMuxedFormat(android);
-  if (muxed) return toStream(muxed, false);
-
-  // No itag 18 is rare enough that it is worth one more round trip before
-  // giving up: iOS HLS is free 1080p when it exists, and iOS plays it natively.
-  const ios = await callPlayer(videoId, "ios");
-  const hls = hlsManifest(ios);
-  if (hls) return toStream(hls, true);
-
-  throw new MobileResolveError(
-    "no-format",
-    "YouTube offered no single-file format for this video.",
-  );
+export function resolveMobileStream(videoId: string): Promise<ResolvedStream> {
+  // The same test the player uses for `nativeHls`.
+  const nativeHls =
+    Platform.isMobile && activeDocument.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== "";
+  return resolveFromClients((client) => callPlayer(videoId, client), nativeHls);
 }
