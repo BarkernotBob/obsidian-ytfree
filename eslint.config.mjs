@@ -21,4 +21,10 @@ export default defineConfig([
     files: ["src/**/*.ts"],
     rules: { "obsidianmd/prefer-create-el": "error" },
   },
+  {
+    // The store's scan of 0.2.4 listed the manifest check as an Error ("Obsidian"
+    // in the description), where this plugin's recommended config only warns.
+    files: ["manifest.json"],
+    rules: { "obsidianmd/validate-manifest": "error" },
+  },
 ]);
