@@ -4982,8 +4982,10 @@ body.ytfree-immersive-open .ytfree-preview-close {
   justify-items: center;
   align-items: center;
   gap: 0;
-  min-height: 0;
-  padding: 4px 0;
+  /* 54 tall, the same as the sections line under it: the two share their old
+     108 evenly (Isaiah, 2026-12-14). Play is 44, so 5 above and below. */
+  min-height: 54px;
+  padding: 5px 0;
 }
 
 .ytfree-own-transport .ytfree-controls > .ytfree-controls-break {
@@ -5097,7 +5099,7 @@ body.ytfree-immersive-open .ytfree-preview-close {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 56px;
+  height: 54px; /* the same as the controls row above (2026-12-14) */
   padding: 0 2px;
   border: none;
   background-color: transparent;
