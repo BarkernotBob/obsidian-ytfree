@@ -39,6 +39,7 @@ function component(kind, setting) {
     setDynamicTooltip() { return c; },
     addOption(v) { (c.options ??= []).push(v); return c; },
     setButtonText(t) { c.label = t; return c; },
+    setDisabled(d) { c.disabled = d; return c; },
     setWarning() { return c; },
     onChange(fn) { c.change = fn; return c; },
     onClick(fn) { c.click = fn; return c; },
@@ -157,6 +158,7 @@ function fakePlugin() {
     refreshPinnedPlayers: note("refreshPinnedPlayers"),
     refreshSmartSpeed: note("refreshSmartSpeed"),
     stopFollowingTranscript: note("stopFollowingTranscript"),
+    updateChecker: { settingChanged: note("updateCheckSettingChanged") },
     resetResolver: note("resetResolver"),
     resetFfmpeg: note("resetFfmpeg"),
     openFeedback: note("openFeedback"),
@@ -167,6 +169,11 @@ function fakePlugin() {
       removedSearchVideos: () => [1, 2],
       hiddenSearchChannels: () => [1],
       sendTestNotification: async () => ({ ok: false, reason: "disabled" }),
+      alertSender: () => undefined,
+      isAlertSender: () => false,
+      makeAlertSender: async () => void calls.push("makeAlertSender"),
+      alertSchedule: () => ({ every: "now", hour: 8, at: "" }),
+      setAlertSchedule: async () => void calls.push("setAlertSchedule"),
     },
   };
 }

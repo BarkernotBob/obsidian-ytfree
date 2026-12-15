@@ -13,6 +13,7 @@
  * and `rememberNotified`, and they are tested without a network.
  */
 
+import { digestMessage } from "./alert-digest.ts";
 import { HANDOFF_ACTION } from "./handoff.ts";
 import type { HubItem } from "./subscriptions.ts";
 
@@ -219,7 +220,11 @@ export function videoUrl(videoId: string): string {
 }
 
 /** One poll's worth of new videos, as the thing that goes over the wire. */
-export function buildPayload(items: readonly HubItem[], now: Date): NotificationPayload {
+export function buildPayload(
+  items: readonly HubItem[],
+  now: Date,
+  options: { digest?: boolean } = {},
+): NotificationPayload {
   const videos: NotifiedVideo[] = items.map((item) => ({
     videoId: item.videoId,
     title: item.title,
@@ -229,7 +234,9 @@ export function buildPayload(items: readonly HubItem[], now: Date): Notification
   return {
     event: "ytfree.inbox",
     title: notificationTitle(videos.length),
-    message: notificationMessage(videos),
+    // A scheduled digest lists every video it can fit (alert-digest.ts); a
+    // right-away push keeps to a few titles.
+    message: options.digest && videos.length > 1 ? digestMessage(videos) : notificationMessage(videos),
     count: videos.length,
     channels: uniqueChannels(videos),
     videos,

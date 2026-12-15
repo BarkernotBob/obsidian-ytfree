@@ -26,6 +26,7 @@ import {
 } from "./capture";
 import { findTimestamps, seekLinkAt, seekModeFromHref } from "./description";
 import { liveTimestampAt, liveTimestamps } from "./live-timestamps.ts";
+import { detailsCard } from "./details-card.ts";
 import {
   HANDOFF_ACTION,
   HANDOFF_VIEWS,
@@ -52,6 +53,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from "./settings.ts";
 import { YtFreeSettingTab } from "./settings-tab.ts";
 import type { YtFreeSettings } from "./settings.ts";
 import { appLocalCopy } from "./synced-file.ts";
+import { LATEST_MANIFEST_URL, UpdateChecker } from "./update-check.ts";
 import { ProgressStore } from "./progress-store";
 import { HistoryStore } from "./history-store.ts";
 import type { HistoryMeta } from "./history.ts";
@@ -101,7 +103,7 @@ import { InfoCache } from "./info-cache.ts";
 import type { AnswerStore } from "./info-cache.ts";
 import { trimYtDlpInfo } from "./answer-trim.ts";
 import { governor } from "./request-governor.ts";
-import { pollIsDue } from "./subscriptions.ts";
+import { formatDuration, pollIsDue } from "./subscriptions.ts";
 import type { VideoNote } from "./subscriptions.ts";
 import { cachedProvider, desktopResolve, mobileResolve } from "./play-provider.ts";
 import type { DesktopSources } from "./play-provider.ts";
@@ -115,6 +117,7 @@ import {
   normaliseHeadings,
   notesWriteTarget,
   sectionEnd,
+  untagDescription,
 } from "./sections";
 import { notesToTidy, sweepNote } from "./tidy";
 import type { SweepHub, TidyCandidate } from "./tidy";
@@ -131,6 +134,14 @@ import type { StreamProvider } from "./stream";
 import { FeedbackModal } from "./feedback-modal";
 import { recordPlaybackError } from "./feedback";
 import type { FeedbackEnv, FeedbackKind } from "./feedback";
+
+/** "Dec 4, 2026" for an ISO date or date-time; the text as given if it is not one. */
+function uploadDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return value;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
 
 /** A frontmatter field's first value: the field itself, or its first item when it is a list. */
 function firstValue(field: unknown): unknown {
@@ -195,6 +206,8 @@ function localStore(key: string): AnswerStore {
 const HANDOFF_PLAYER_WAIT_MS = 8_000;
 
 const TIDY_SETTLE_MS = 60_000;
+/** How long after start the daily update check waits, so it never competes with opening the vault. */
+const UPDATE_CHECK_DELAY_MS = 10_000;
 const TIDY_INTERVAL_MS = 24 * 3600_000;
 
 /** The rendered timestamp link an event landed on, or null. */
@@ -523,6 +536,8 @@ export default class YtFreePlugin extends Plugin {
   subscriptions!: SubscriptionsStore;
   /** Where each video got to, so reopening a note does not start at 0:00. */
   progress!: ProgressStore;
+  /** "A newer version is out" for the hub (see `update-check.ts`). */
+  updateChecker!: UpdateChecker;
   /** Every video you have watched, and for how long (GitHub #48). Never pruned. */
   history!: HistoryStore;
   /** What a Preview sheet said about its video, for history: a search result has no hub row or note. */
@@ -545,6 +560,7 @@ export default class YtFreePlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    this.setupUpdateCheck();
     // Why a video played where it did, in youtube-player-log.txt (2026-12-14).
     setStreamLog((line) => this.youtubeLog(line));
     // A bot-check pause outlives a reload (GitHub #31): it is about this
@@ -619,6 +635,15 @@ export default class YtFreePlugin extends Plugin {
         if (!this.settings.linkifyTimestamps) return null;
         if (!view.state.field(editorLivePreviewField, false)) return null;
         return this.videoIdForNote(view.state.field(editorInfoField, false)?.file?.path);
+      }),
+      // The video's title, length, upload date and channel at the top of its
+      // open description (Isaiah, 2026-12-13) — no longer a row under the player.
+      detailsCard((state) => {
+        if (!state.field(editorLivePreviewField, false)) return null;
+        const path = state.field(editorInfoField, false)?.file?.path;
+        const videoId = this.videoIdForNote(path);
+        if (!path || !videoId) return null;
+        return { key: `${path}\n${videoId}`, render: (host) => this.renderDetailsCard(host, videoId, path) };
       }),
       Prec.highest(
         EditorView.inputHandler.of((view, from, to, text) =>
@@ -1093,8 +1118,41 @@ export default class YtFreePlugin extends Plugin {
       callback: () => void this.normaliseHeadingsInActiveNote(),
     });
 
+    this.addCommand({
+      id: "untag-descriptions",
+      name: "Stop description hashtags being tags in all video notes",
+      callback: () => void this.untagAllDescriptions(),
+    });
+
     this.settingTab = new YtFreeSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
+  }
+
+  /**
+   * Escape the hashtags in the description of every video note, so a
+   * creator's `#shorts` stops showing up in the vault's tags. New notes are
+   * written escaped; this is the one-off for the ones written before that.
+   *
+   * A command, not a migration on load, for the same reason as
+   * `normaliseHeadingsInActiveNote`: nothing rewrites files behind the
+   * reader's back. Only the description section changes (see
+   * `untagDescription`), and a note with nothing to escape is not written at
+   * all, so its modified time and sync state stay put.
+   */
+  private async untagAllDescriptions(): Promise<void> {
+    let changed = 0;
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (!this.videoIdForNote(file.path)) continue;
+      const before = await this.app.vault.cachedRead(file);
+      if (untagDescription(before) === before) continue;
+      await this.app.vault.process(file, (content) => untagDescription(content));
+      changed++;
+    }
+    new Notice(
+      changed === 0
+        ? "YouTube for You: no video note has a hashtag left to escape."
+        : `YouTube for You: escaped the description hashtags in ${changed} ${changed === 1 ? "note" : "notes"}.`,
+    );
   }
 
   /**
@@ -1136,6 +1194,29 @@ export default class YtFreePlugin extends Plugin {
    * index is thousands of rows, and settings should not be rewritten every time
    * a poll lands.
    */
+  /**
+   * The update notice. Device-local (never synced) because what is installed,
+   * and what was dismissed, is per device. A few seconds after start, so it
+   * never competes with opening the vault; then an hourly "is a day up yet".
+   */
+  private setupUpdateCheck(): void {
+    this.updateChecker = new UpdateChecker({
+      installed: this.manifest.version,
+      appVersion: apiVersion,
+      storage: {
+        read: (key) => this.app.loadLocalStorage(key) as unknown,
+        write: (key, value) => this.app.saveLocalStorage(key, value),
+      },
+      fetchManifest: async () => (await requestUrl({ url: LATEST_MANIFEST_URL, throw: true })).json as unknown,
+      enabled: () => this.settings.checkForUpdates,
+      log: (message) => console.debug(`YouTube for You: ${message}`),
+    });
+    this.app.workspace.onLayoutReady(() => {
+      this.registerInterval(window.setTimeout(() => void this.updateChecker.checkIfDue(), UPDATE_CHECK_DELAY_MS));
+    });
+    this.registerInterval(window.setInterval(() => void this.updateChecker.checkIfDue(), 60 * 60 * 1000));
+  }
+
   private setupSubscriptions(): void {
     this.registerView(
       HUB_VIEW_TYPE,
@@ -1164,6 +1245,8 @@ export default class YtFreePlugin extends Plugin {
           this.history,
           // Send feedback, at the foot of the channel list (docs/V1-SCOPE-FEEDBACK.md).
           () => this.openFeedback(),
+          // "A newer version is out" above the list.
+          this.updateChecker,
         ),
     );
 
@@ -1331,6 +1414,12 @@ export default class YtFreePlugin extends Plugin {
    */
   private async maybePoll(): Promise<void> {
     if (botCheck.isPaused()) return;
+    // A scheduled alert digest checks every channel itself before it sends
+    // (docs/V1-SCOPE-ALERT-DIGEST.md), so it stands in for this minute's poll.
+    if (await this.subscriptions.runDigestIfDue()) {
+      this.refreshHub();
+      return;
+    }
     // Every channel once per period (GitHub #66: measured safe, no rounds).
     const gap = Math.max(5, this.settings.subscriptionsPollMinutes) * 60_000;
     if (!pollIsDue(this.subscriptions.state, Date.now(), gap, Platform.isDesktopApp)) return;
@@ -1647,6 +1736,29 @@ export default class YtFreePlugin extends Plugin {
       await new Promise((resolve) => window.setTimeout(resolve, 250));
     }
     new Notice(`YouTube for You: opened the note, but could not start it at ${formatTimestamp(seconds)}.`);
+  }
+
+  /**
+   * The card at the top of an open Video Description: the whole title, its
+   * length and upload date, and the channel row under them. Read from the
+   * note's frontmatter and the hub's row; nothing is fetched to draw it.
+   */
+  private renderDetailsCard(host: HTMLElement, videoId: string, path: string): void {
+    const note = this.app.vault.getAbstractFileByPath(path);
+    if (!(note instanceof TFile)) return;
+    const fm = this.app.metadataCache.getFileCache(note)?.frontmatter;
+    const item = this.subscriptions.itemFor(videoId);
+    const text = (value: unknown): string => {
+      const first: unknown = firstValue(value);
+      return typeof first === "string" || typeof first === "number" ? String(first).trim() : "";
+    };
+    const title = text(fm?.title) || item?.title || note.basename;
+    host.createDiv({ cls: "ytfree-details-title", text: title });
+    const length = text(fm?.length) || formatDuration(item?.durationSeconds);
+    const published = uploadDate(text(fm?.published) || item?.published || "");
+    const facts = [length, published].filter(Boolean).join(" · ");
+    if (facts) host.createDiv({ cls: "ytfree-details-facts", text: facts });
+    this.buildChannelRow(host, videoId, note);
   }
 
   /**
@@ -2182,13 +2294,17 @@ export default class YtFreePlugin extends Plugin {
       }
       // Not loaded yet: the note has frontmatter at least.
       if (!content.trim() && view.getMode() === "source") return false;
-      try {
-        view.setEphemeralState({ scroll: 0 });
-      } catch {
+      // Just past Properties when a player is pinned over the note, so they
+      // show only when the reader scrolls up for them (Isaiah, 2026-12-13).
+      if (!this.scrollPastProperties(view)) {
         try {
-          foldableMode(view).applyScroll?.(0);
+          view.setEphemeralState({ scroll: 0 });
         } catch {
-          /* leave it where it is */
+          try {
+            foldableMode(view).applyScroll?.(0);
+          } catch {
+            /* leave it where it is */
+          }
         }
       }
       if (!Platform.isDesktopApp) {
@@ -2212,6 +2328,35 @@ export default class YtFreePlugin extends Plugin {
       window.setTimeout(settle, 300);
     };
     attempt();
+  }
+
+  /**
+   * Scroll a note with a pinned player to just below its Properties block.
+   *
+   * False when there is nothing to scroll past (no player, Properties hidden or
+   * not drawn yet), and the caller puts the note at its top as before. A note
+   * whose sections all start folded is often shorter than the screen, so it
+   * gets just enough room at its end to scroll that far — the
+   * `--ytfree-open-room` rule in styles.css.
+   */
+  private scrollPastProperties(view: MarkdownView): boolean {
+    if (!view.contentEl.hasClass("ytfree-has-docked")) return false;
+    const scroller =
+      view.getMode() === "preview"
+        ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-view")
+        : view.contentEl.querySelector<HTMLElement>(".markdown-source-view .cm-scroller");
+    const props = scroller?.querySelector<HTMLElement>(".metadata-container");
+    if (!scroller || !props || props.offsetHeight === 0) return false;
+    const target = Math.ceil(
+      props.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop,
+    );
+    if (target <= 0) return false;
+    // Measured without any room left from the note this view showed before.
+    scroller.style.removeProperty("--ytfree-open-room");
+    const short = target - (scroller.scrollHeight - scroller.clientHeight);
+    if (short > 0) scroller.style.setProperty("--ytfree-open-room", `${short}px`);
+    scroller.scrollTop = target;
+    return true;
   }
 
   /**
@@ -3944,9 +4089,6 @@ export default class YtFreePlugin extends Plugin {
     };
     if (preview) this.preview = entry;
     else this.players.set(videoId, entry);
-    // The channel, under the controls, in a note — never in Preview, which has
-    // its own channel link (docs/V1-SCOPE-MANAGE-SUBSCRIPTIONS.md, S4).
-    if (!preview && noteFile instanceof TFile) this.buildChannelRow(wrapper, videoId, noteFile);
     player.video.addEventListener("play", () => {
       // A preview never claims this. It is what "the player a timestamp belongs
       // to" falls back to, and a preview has no note to write one into.

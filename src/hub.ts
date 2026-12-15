@@ -6,6 +6,7 @@
  * are tested there.
  */
 
+import { addPreviewHubTab } from "./preview-hub.ts";
 import { botCheck } from "./bot-check.ts";
 import { governor } from "./request-governor.ts";
 import { DURATIONS_PER_POLL, stalestFirst } from "./feed-schedule.ts";
@@ -67,16 +68,29 @@ import {
 } from "./subscriptions";
 import { SyncedFile, adapterDisk, appLocalCopy } from "./synced-file";
 import { listFingerprint } from "./state-sync";
+import { PLUGIN_PAGE_URI } from "./update-check.ts";
+import type { UpdateChecker } from "./update-check.ts";
+
+/** What the hub needs of the update check. */
+export type UpdateNotice = Pick<UpdateChecker, "available" | "dismiss" | "onChange">;
 import {
   buildPayload,
   notificationsReady,
-  pickNotifiable,
   rememberNotified,
   sendNotification,
   testPayload,
   unclaimed,
 } from "./notify";
 import type { NotificationSettings, Post, SendOutcome } from "./notify";
+import {
+  DEFAULT_DIGEST_HOUR,
+  announceable,
+  digestDue,
+  type AlertEvery,
+  type AlertSchedule,
+  type AlertSender,
+} from "./alert-digest";
+import { deviceId } from "./history-store";
 import { FoldTracker } from "./fold";
 import { avatarHue, avatarInitial, hubSlots, searchSlots, shownCount, watchedFraction } from "./cards";
 import type { CardActionKey, CardFacts, CardSlot } from "./cards";
@@ -659,6 +673,9 @@ export class SubscriptionsStore {
     // a fresh install importing three hundred channels should not announce
     // itself with a push about fifteen hundred videos it just discovered.
     const seeding = this.state.lastPolledAt === null;
+    // Read before this poll overwrites it: lets a phone tell whether a desktop
+    // is around before it makes itself the alert sender.
+    const desktopAround = this.state.lastPolledBy === "desktop";
     const added: HubItem[] = [];
     // The same rule per channel: a channel fetched for the first time (fresh
     // from an import, whose later rounds are no longer "seeding") fills the
@@ -768,7 +785,7 @@ export class SubscriptionsStore {
       // The claim and the send both live here, after the save, so that a feed
       // that threw halfway through still writes what it did get — and so that
       // nothing about a notification can decide whether a poll succeeded.
-      await this.notifyNewItems(added, seeding, quiet);
+      await this.notifyNewItems(added, seeding, quiet, desktopAround);
     }
     return checked;
   }
@@ -837,44 +854,142 @@ export class SubscriptionsStore {
     added: HubItem[],
     seeding: boolean,
     quiet: ReadonlySet<string> = new Set(),
+    desktopAround = false,
   ): Promise<void> {
     const settings = this.settings();
-    const candidates = added.length
-      ? pickNotifiable(added, this.state.items, this.state.notifiedVideos ?? [], {
-          showWatched: settings.showWatched,
-          includeShorts: settings.includeShorts,
-          blocked: this.ageBlocked(),
-        })
-      : [];
+    const ready = notificationsReady(settings.notifications);
 
-    // A video held for its age check (GitHub #111) is notified by the later
-    // poll that clears it, which is no longer seeding and whose `quiet` set is
-    // its own. One added by a seeding or first-sight poll is claimed now
-    // instead, so it stays as quiet as it would have been.
-    const held = added
-      .filter((item) => item.ageCheck === "pending" && (seeding || quiet.has(item.videoId)))
+    // Quiet videos are claimed by whichever device found them, sender or not:
+    // a seeding poll or a channel's first fetch, so they never become a push
+    // about a feed's whole back catalogue. Held age checks the same way (#111).
+    const quietClaims = added
+      .filter((item) => seeding || quiet.has(item.videoId))
       .map((item) => item.videoId);
-    const claims = [...candidates.map((item) => item.videoId), ...held];
-    if (claims.length) {
-      this.state.notifiedVideos = rememberNotified(this.state.notifiedVideos ?? [], claims, new Date());
+    if (quietClaims.length) {
+      this.state.notifiedVideos = rememberNotified(this.state.notifiedVideos ?? [], quietClaims, new Date());
+    }
+
+    // Upgrading with alerts already on: the first device to poll becomes the
+    // sender, so nobody is left without alerts. A phone defers to a desktop
+    // that polls too; the Alerts page can move it either way.
+    if (!this.state.alertSender && ready && (Platform.isDesktopApp || !desktopAround)) {
+      this.claimAlertSender();
+    }
+
+    // Only the sender announces, and only right away here; a schedule sends
+    // from `runDigestIfDue`. The rest of the devices just fill the Inbox.
+    const sender = this.state.alertSender;
+    const every = this.state.alertSchedule?.every ?? "now";
+    const candidates =
+      !seeding && sender?.id === deviceId() && every === "now"
+        ? announceable(this.state.items, this.state.notifiedVideos ?? [], sender.at, this.alertFilters())
+        : [];
+    if (candidates.length) {
+      this.state.notifiedVideos = rememberNotified(
+        this.state.notifiedVideos ?? [],
+        candidates.map((item) => item.videoId),
+        new Date(),
+      );
     }
 
     const disk = await this.save();
+    if (!candidates.length || !ready) return;
 
-    if (seeding || !candidates.length || !notificationsReady(settings.notifications)) return;
-
-    // Claimed above like the rest, never sent: see `quiet` in `poll`.
-    const mine = unclaimed(
-      candidates.filter((item) => !quiet.has(item.videoId)),
-      disk?.notifiedVideos ?? [],
-    );
+    // A second guard for the moment the sender changes hands.
+    const mine = unclaimed(candidates, disk?.notifiedVideos ?? []);
     if (!mine.length) return;
-
     await sendNotification(settings.notifications, buildPayload(mine, new Date()), postWebhook);
+  }
+
+  private alertFilters(): { showWatched: boolean; includeShorts: boolean; blocked: Set<string> } {
+    const settings = this.settings();
+    return {
+      showWatched: settings.showWatched,
+      includeShorts: settings.includeShorts,
+      blocked: this.ageBlocked(),
+    };
+  }
+
+  /** The device that sends alerts, from the synced state. */
+  alertSender(): AlertSender | undefined {
+    return this.state.alertSender;
+  }
+
+  alertSchedule(): AlertSchedule {
+    return this.state.alertSchedule ?? { every: "now", hour: DEFAULT_DIGEST_HOUR, at: "" };
+  }
+
+  isAlertSender(): boolean {
+    return this.state.alertSender?.id === deviceId();
+  }
+
+  /** Make this device the one that sends. Saved; the other devices follow. */
+  async makeAlertSender(): Promise<void> {
+    await this.refreshFromDisk();
+    this.claimAlertSender();
+    await this.save();
+  }
+
+  private claimAlertSender(): void {
+    this.state.alertSender = { id: deviceId(), label: deviceLabel(), at: new Date().toISOString() };
+  }
+
+  /**
+   * Pick when to send. Counted from now, so a new schedule never fires at once
+   * for a slot that started before it was chosen.
+   */
+  async setAlertSchedule(every: AlertEvery, hour: number): Promise<void> {
+    await this.refreshFromDisk();
+    const at = new Date().toISOString();
+    this.state.alertSchedule = { every, hour, at };
+    this.state.lastDigestAt = at;
+    await this.save();
+  }
+
+  /**
+   * The scheduled send. On the sender only, when a slot has started since the
+   * last one: check every channel first, then one push with every video not
+   * announced yet. Says whether it ran, so the minute timer can skip its own
+   * poll this time round.
+   */
+  async runDigestIfDue(now = new Date()): Promise<boolean> {
+    const settings = this.settings();
+    if (!notificationsReady(settings.notifications) || !this.isAlertSender()) return false;
+    if (!digestDue(this.state.alertSchedule, this.state.lastDigestAt, now)) return false;
+    await this.refreshFromDisk();
+    if (!this.isAlertSender() || !digestDue(this.state.alertSchedule, this.state.lastDigestAt, now)) {
+      return false;
+    }
+    // Stamp first: a digest that throws halfway must not retry every minute.
+    this.state.lastDigestAt = now.toISOString();
+    await this.save();
+
+    await this.poll();
+
+    const sender = this.state.alertSender;
+    if (!sender) return true;
+    const videos = announceable(this.state.items, this.state.notifiedVideos ?? [], sender.at, this.alertFilters());
+    if (!videos.length) return true;
+    this.state.notifiedVideos = rememberNotified(
+      this.state.notifiedVideos ?? [],
+      videos.map((item) => item.videoId),
+      new Date(),
+    );
+    const disk = await this.save();
+    const mine = unclaimed(videos, disk?.notifiedVideos ?? []);
+    if (mine.length) {
+      await sendNotification(settings.notifications, buildPayload(mine, new Date(), { digest: true }), postWebhook);
+    }
+    return true;
   }
 
   /** Prove a webhook URL without waiting for a channel to publish something. */
   async sendTestNotification(): Promise<SendOutcome> {
+    // Testing from a device when none sends yet makes it the sender: the one
+    // you just proved works is the one you meant.
+    if (!this.state.alertSender && notificationsReady(this.settings().notifications)) {
+      await this.makeAlertSender();
+    }
     return sendNotification(this.settings().notifications, testPayload(new Date()), postWebhook);
   }
 
@@ -1455,6 +1570,8 @@ export class HubView extends ItemView {
   private unsubscribe: (() => void) | null = null;
   /** Re-reads the state file while this view is open — see `HUB_REFRESH_MS`. */
   private refreshTimer: number | null = null;
+  private updateEl: HTMLElement | null = null;
+  private unsubscribeUpdates: (() => void) | null = null;
   // Nullable, and re-assigned on every `build()`: a rebuilt view must not be
   // able to draw into the elements of the screen it replaced.
   private listEl: HTMLElement | null = null;
@@ -1573,6 +1690,8 @@ export class HubView extends ItemView {
     private history: HistoryStore | null = null,
     /** Opens Send feedback. Null in tests: no link is drawn. */
     private openFeedback: (() => void) | null = null,
+    /** "A newer version is out" above the list. Null: never shown. */
+    private updates: UpdateNotice | null = null,
   ) {
     super(leaf);
   }
@@ -1621,6 +1740,7 @@ export class HubView extends ItemView {
       }
       if (reason === "merge" || reason === "channels") this.renderList(true);
     });
+    this.unsubscribeUpdates = this.updates?.onChange(() => this.renderUpdateNotice()) ?? null;
     this.build();
     this.renderAll();
     // The phone may have hidden something since this window last looked. Cheap
@@ -1636,6 +1756,8 @@ export class HubView extends ItemView {
   async onClose(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.unsubscribeUpdates?.();
+    this.unsubscribeUpdates = null;
     if (this.refreshTimer !== null) window.clearInterval(this.refreshTimer);
     this.refreshTimer = null;
     this.foldObserver?.disconnect();
@@ -1660,6 +1782,7 @@ export class HubView extends ItemView {
     this.listEl = null;
     this.channelsEl = null;
     this.statusEl = null;
+    this.updateEl = null;
     this.resultsEl = null;
     this.searchInputEl = null;
     this.syncSearchClear = null;
@@ -1744,6 +1867,9 @@ export class HubView extends ItemView {
       void run.then(() => this.renderAll());
     });
 
+    this.updateEl = root.createDiv({ cls: "ytfree-hub-update" });
+    this.renderUpdateNotice();
+
     if (this.phone) {
       // Phone: the filter box, the pills and the count float over the top of
       // the list and slide away as you scroll down — see `fold.ts` for why they
@@ -1765,6 +1891,39 @@ export class HubView extends ItemView {
       this.channelsEl = body.createDiv({ cls: "ytfree-hub-channels" });
       this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
     }
+  }
+
+  /**
+   * "YouTube for You 0.2.3 is available. [Update] [×]" — or nothing. Empty
+   * hides it (CSS `:empty`). Update is a plain link to Obsidian's own plugin
+   * page, which has the real Update button; the plugin installs nothing itself.
+   */
+  private renderUpdateNotice(): void {
+    const el = this.updateEl;
+    if (!el) return;
+    el.empty();
+    const version = this.updates?.available() ?? null;
+    if (!version) return;
+    el.setAttribute("role", "status");
+    el.createSpan({ cls: "ytfree-hub-update-text", text: `YouTube for You ${version} is available.` });
+    const link = el.createEl("a", {
+      cls: "ytfree-hub-update-link",
+      text: "Update",
+      href: PLUGIN_PAGE_URI,
+      attr: { "aria-label": `Open YouTube for You in Community plugins to update to ${version}` },
+    });
+    // Handed to the system the way a link in a note is, so the `obsidian://`
+    // URI comes back to Obsidian on desktop and phone alike.
+    link.addEventListener("click", (evt) => {
+      evt.preventDefault();
+      window.open(PLUGIN_PAGE_URI);
+    });
+    const close = el.createEl("button", {
+      cls: "ytfree-hub-icon-button ytfree-hub-update-close",
+      attr: { type: "button", "aria-label": "Hide until the next version", title: "Hide until the next version" },
+    });
+    setIcon(close, "x");
+    close.addEventListener("click", () => this.updates?.dismiss());
   }
 
   /**
@@ -3991,6 +4150,9 @@ export class HubView extends ItemView {
               },
             )
         : null,
+      // The hub is the tab behind this sheet: closing it and showing this leaf
+      // is the same as the player's old Hub button (close, then reveal).
+      openHub: () => void this.app.workspace.revealLeaf(this.leaf),
       slots: () => (item ? hubSlots(facts()) : searchSlots(facts())),
       run: async (key, repaint) => {
         // Re-looked-up: the modal outlives the card that opened it, and a poll
@@ -4031,6 +4193,8 @@ interface PreviewSpec {
   share: ShareMenu | null;
   /** Opens the video's channel screen. Null and the channel name is plain text. */
   openChannel: (() => void) | null;
+  /** Hub, between the Description and Transcript tabs. The sheet closes first. */
+  openHub: (() => void) | null;
   slots: () => CardSlot[];
   run: (key: CardActionKey, repaint: () => void) => Promise<void>;
 }
@@ -4134,6 +4298,13 @@ export class PreviewModal extends Modal {
       read.querySelectorAll(".ytfree-preview-disclose, .ytfree-preview-transcript-head"),
     )) {
       tabs.appendChild(head);
+    }
+    const openHub = this.spec.openHub;
+    if (openHub) {
+      addPreviewHubTab(tabs, () => {
+        this.close();
+        openHub();
+      });
     }
 
     // The starting state of the same flag `disclose` maintains. Exactly one
@@ -4961,4 +5132,14 @@ export function unsubscribeWithUndo(store: SubscriptionsStore, channelId: string
     notice.hide();
   });
   return true;
+}
+
+/** A name for this device on the Alerts page. Obsidian has no device name to give. */
+function deviceLabel(): string {
+  if (Platform.isMacOS && Platform.isDesktopApp) return "Your Mac";
+  if (Platform.isWin) return "Your Windows PC";
+  if (Platform.isLinux) return "Your Linux PC";
+  if (Platform.isIosApp) return Platform.isTablet ? "Your iPad" : "Your iPhone";
+  if (Platform.isAndroidApp) return Platform.isTablet ? "Your Android tablet" : "Your Android phone";
+  return "Another device";
 }
