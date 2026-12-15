@@ -6,6 +6,7 @@
  * are tested there.
  */
 
+import { addPreviewHubTab } from "./preview-hub.ts";
 import { botCheck } from "./bot-check.ts";
 import { governor } from "./request-governor.ts";
 import { DURATIONS_PER_POLL, stalestFirst } from "./feed-schedule.ts";
@@ -4040,6 +4041,9 @@ export class HubView extends ItemView {
               },
             )
         : null,
+      // The hub is the tab behind this sheet: closing it and showing this leaf
+      // is the same as the player's old Hub button (close, then reveal).
+      openHub: () => void this.app.workspace.revealLeaf(this.leaf),
       slots: () => (item ? hubSlots(facts()) : searchSlots(facts())),
       run: async (key, repaint) => {
         // Re-looked-up: the modal outlives the card that opened it, and a poll
@@ -4080,6 +4084,8 @@ interface PreviewSpec {
   share: ShareMenu | null;
   /** Opens the video's channel screen. Null and the channel name is plain text. */
   openChannel: (() => void) | null;
+  /** Hub, between the Description and Transcript tabs. The sheet closes first. */
+  openHub: (() => void) | null;
   slots: () => CardSlot[];
   run: (key: CardActionKey, repaint: () => void) => Promise<void>;
 }
@@ -4183,6 +4189,13 @@ export class PreviewModal extends Modal {
       read.querySelectorAll(".ytfree-preview-disclose, .ytfree-preview-transcript-head"),
     )) {
       tabs.appendChild(head);
+    }
+    const openHub = this.spec.openHub;
+    if (openHub) {
+      addPreviewHubTab(tabs, () => {
+        this.close();
+        openHub();
+      });
     }
 
     // The starting state of the same flag `disclose` maintains. Exactly one

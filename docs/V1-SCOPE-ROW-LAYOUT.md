@@ -6,15 +6,18 @@ row of controls under the video, "like the old style", with the rarely used ones
 ## What changed
 
 - **Row under the video** (`layoutRow` in `src/player.ts`): Collapse and the speed on the left,
-  Play centred (round accent button), Share, Options and Hub on the right. Seven equal cells,
+  Play centred (round accent button), Share and Options on the right. Seven equal cells,
   so Play stays centred when a control is missing (no Collapse on a desktop).
 - **On the picture, after a tap:** Back 10 and Forward 10 in the middle (no Play), Picture-in-Picture
   in the top-right corner, the seek row with Fullscreen at its end. Fades after 3 s while playing;
   a second tap hides it. Double-tap skip, hold for 2× and the swipes are unchanged.
 - **Purple progress line** stays on the picture while the controls are hidden.
 - **HD (YouTube's player) moved into Options** as a "YouTube's player (HD)" switch. While YouTube's
-  player is up, its button shows in Play's place on the row as the way back. Hub stays showing.
-- **Strip** is Notes, Description, Transcript (Hub left it for the row).
+  player is up, its button shows in Play's place on the row as the way back.
+- **Strip** is Notes, Description, Transcript, then **Hub at its far right** (Isaiah, 2026-12-14:
+  "In video note it sits on the description line on the far right side, not the controls line").
+- **Preview sheet:** Hub sits **between the Description and Transcript tabs** (Isaiah, 2026-12-14),
+  `src/preview-hub.ts`. Pressing it closes the sheet and shows the hub.
 - **Collapse** hides only the picture. The row stays, with a slim seek bar under it.
   The "Show video" bar is gone: Collapse on the row is the way back.
 - **Plugin's own fullscreen** (phone sideways): the row goes; Play is back in the middle of the
@@ -28,13 +31,14 @@ row of controls under the video, "like the old style", with the rarely used ones
 
 ## Acceptance criteria
 
-1. Under the video there is exactly one row: Collapse, speed, Play (centred), Share, Options, Hub.
+1. Under the video there is exactly one row: Collapse, speed, Play (centred), Share, Options.
 2. Tapping the video shows Back 10 / Forward 10, PiP top-right and the seek bar with Fullscreen;
    no Play on the picture (except in the plugin's own fullscreen).
 3. With the controls hidden, the purple progress line is visible on the video while it plays.
 4. Options has "YouTube's player (HD)"; turning it on switches to YouTube's player at the same second,
    and the button in Play's place (or the switch) switches back.
-5. The strip shows Notes, Description, Transcript only.
+5. The strip shows Notes, Description, Transcript, then Hub at the far right.
+5a. In Preview, the tab row reads Description, Hub, Transcript; Hub closes the sheet and shows the hub.
 6. Collapse leaves the row and shows a slim seek bar that moves with playback and can be dragged.
 7. Opening a video note: no big note title, Properties are above the screen, and scrolling up shows them.
 8. Unfolding Video Description shows the details card first; folding hides it.
@@ -45,7 +49,7 @@ row of controls under the video, "like the old style", with the rarely used ones
    player's row and the Notes/Description/Transcript strip is the note text, not Properties.
 2. Scroll the note up a little: Properties appear under the player.
 3. Look at the row under the video: Collapse and the speed on the left, a round purple Play in the
-   middle, then Share, Options (sliders) and Hub (grid) on the right.
+   middle, then Share and Options (sliders) on the right.
 4. Press Play. Watch for the thin purple line along the bottom of the video moving.
 5. Tap the video once: back-10 and forward-10 in the middle, PiP in the top-right corner, the seek bar
    with the fullscreen button at the bottom. Wait 3 seconds: they fade. Tap again to hide them sooner.
@@ -56,6 +60,9 @@ row of controls under the video, "like the old style", with the rarely used ones
    Drag it: the video jumps. Tap Collapse again: the picture is back.
 9. Tap Description in the strip: the description opens with a card at its top showing the title,
    length and upload date, and the channel with Subscribe. Fold the description: the card goes too.
-10. Tap Hub (far right of the row): the hub opens.
+10. Look at the Notes / Description / Transcript line: Hub (grid) is at its far right. Tap it: the
+    hub opens.
+10a. In the hub, open a video's Preview. Under the picture the tabs read Description, Hub,
+    Transcript. Tap Hub: the sheet closes and you are back in the hub.
 11. Turn the phone sideways into the full-screen view: no row; tap the video to get Play,
     back-10 and forward-10 in the middle.

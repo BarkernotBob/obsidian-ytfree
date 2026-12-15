@@ -16,7 +16,8 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 ## Next step
 
 0. **One control row under the video** (2026-12-13, docs/V1-SCOPE-ROW-LAYOUT.md): replaces the
-   2026-12-06 top-row layout. Row: Collapse, speed | Play | Share, Options, Hub; tap overlay has
+   2026-12-06 top-row layout. Row: Collapse, speed | Play | Share, Options; Hub at the far right of
+   the sections strip (Preview: between Description and Transcript tabs, 2026-12-14); tap overlay has
    Back/Forward, PiP, seek + Fullscreen; HD is a switch in Options; details card in the open
    description; note title hidden; opens below Properties. Not rendered in a browser yet (cloud has
    none): `node scripts/row-layout-harness.mjs` on the Mac, then Isaiah's phone test.

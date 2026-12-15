@@ -1696,7 +1696,8 @@ export class YtFreePlayer {
 
   /**
    * One row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
-   * the left, Play in the middle, Share, Options and Hub on the right. The
+   * the left, Play in the middle, Share and Options on the right (Hub moved to
+   * the far right of the sections line below it, 2026-12-14). The
    * picture keeps only what a tap brings up — Back 10 and Forward 10 at its
    * centre, Picture-in-Picture in its top-right corner, and the seek row with
    * Fullscreen at its end — and the purple progress line while those are down.
@@ -1721,21 +1722,6 @@ export class YtFreePlayer {
     // Pressing either is using the controls, so they stay up.
     for (const host of [top, seek]) {
       host.addEventListener("click", () => this.showTransport?.());
-    }
-
-    // Hub last on the right: the far end of the row (Isaiah, 2026-12-13). It
-    // stays showing over YouTube's player, like the way back beside Play.
-    const hub = this.options.onOpenHub;
-    if (hub) {
-      const el = bar.createEl("button", {
-        cls: "ytfree-btn ytfree-side-right ytfree-btn-hub",
-        attr: { type: "button", title: "Back to the hub", "aria-label": "Back to the hub" },
-      });
-      this.paint(el, "Hub", "layout-grid");
-      el.addEventListener("click", (e) => {
-        e.preventDefault();
-        hub();
-      });
     }
 
     // Collapsed, the picture folds away and the row stays — with a slim seek
@@ -1786,8 +1772,8 @@ export class YtFreePlayer {
 
   /**
    * The row under the bar, with our controls: the note's sections — icon over
-   * label, no outline (Isaiah's pick, 2026-11-26). Hub went back to the bar,
-   * at its right end, on 2026-12-13.
+   * label, no outline (Isaiah's pick, 2026-11-26) — then Hub at the far right
+   * (2026-12-14; it was on the row under the picture for a day).
    */
   private buildStrip(): void {
     const jump = this.options.onJump;
@@ -1830,6 +1816,14 @@ export class YtFreePlayer {
           el.setAttribute("aria-label", "Go to this moment in the transcript and follow along");
         }
       }
+    }
+    // Hub at the far right of this line, after Transcript (Isaiah, 2026-12-14:
+    // "it sits on the description line on the far right side, not the
+    // controls line").
+    const hub = this.options.onOpenHub;
+    if (hub) {
+      const el = add("Hub", "layout-grid", "Back to the hub", hub);
+      el.addClass("ytfree-btn-hub");
     }
     row.style.setProperty("--ytfree-strip-count", String(row.querySelectorAll(":scope > button").length));
   }

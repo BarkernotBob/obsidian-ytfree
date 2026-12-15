@@ -1,9 +1,10 @@
 /**
  * The player's layout with our controls (Isaiah, 2026-12-13): one row under
- * the picture — Collapse and the speed, Play in the middle, Share, Options and
- * Hub — and on the picture only Back/Forward, Picture-in-Picture and the seek
- * row with Fullscreen. YouTube's player (the old HD button) is a switch in
- * Options; the strip is the note's three sections.
+ * the picture — Collapse and the speed, Play in the middle, Share and Options
+ * — and on the picture only Back/Forward, Picture-in-Picture and the seek row
+ * with Fullscreen. YouTube's player (the old HD button) is a switch in
+ * Options; the strip is the note's three sections and then Hub at its far
+ * right (2026-12-14).
  *
  * The real `YtFreePlayer` in happy-dom, as main.ts builds it for a note.
  */
@@ -162,17 +163,16 @@ function build(opts: { collapse?: boolean; hub?: boolean; youtubeToggle?: boolea
 
 const classes = (el: Element | null): string => el?.getAttribute("class") ?? "";
 
-test("the row under the picture: Collapse, speed, Play, Share, Options, Hub", () => {
+test("the row under the picture: Collapse, speed, Play, Share, Options, and no Hub", () => {
   const { wrapper, q } = build();
   assert.ok(wrapper.classList.contains("ytfree-layout-row"));
   const bar = q(".ytfree-controls");
   assert.ok(bar);
-  for (const cls of ["ytfree-btn-collapse", "ytfree-speed", "ytfree-btn-play", "ytfree-btn-share", "ytfree-btn-panel", "ytfree-btn-hub"]) {
+  for (const cls of ["ytfree-btn-collapse", "ytfree-speed", "ytfree-btn-play", "ytfree-btn-share", "ytfree-btn-panel"]) {
     assert.ok(bar.querySelector(`:scope > .${cls}`), `${cls} is on the row`);
   }
-  // Hub is the last control built, the far right end.
-  const buttons = [...bar.querySelectorAll(":scope > button")];
-  assert.match(classes(buttons[buttons.length - 1]), /ytfree-btn-hub/);
+  // Hub left the row for the sections line (Isaiah, 2026-12-14).
+  assert.equal(bar.querySelector(".ytfree-btn-hub"), null);
   // Nothing the picture owns is left on the row.
   assert.equal(bar.querySelector(":scope > .ytfree-btn-pip"), null);
   assert.equal(bar.querySelector(":scope > .ytfree-btn-fullscreen"), null);
@@ -187,19 +187,28 @@ test("on the picture: Back and Forward, PiP top-right, Fullscreen ending the see
   assert.ok(q(".ytfree-progress"), "the progress line is still built");
 });
 
-test("the strip is the note's three sections, with no Hub in it", () => {
+test("the strip is the note's three sections, then Hub at the far right", () => {
   const { q } = build();
   const strip = q(".ytfree-strip");
   assert.ok(strip);
   const labels = [...strip.querySelectorAll(".ytfree-strip-label")].map((el) => el.textContent);
-  assert.deepEqual(labels, ["Notes", "Description", "Transcript"]);
+  assert.deepEqual(labels, ["Notes", "Description", "Transcript", "Hub"]);
+  const buttons = [...strip.querySelectorAll(":scope > button")];
+  assert.match(classes(buttons[buttons.length - 1]), /ytfree-btn-hub/);
+  assert.equal(strip.style.getPropertyValue("--ytfree-strip-count"), "4");
+});
+
+test("no hub to go to: the strip is the three sections alone", () => {
+  const { q } = build({ hub: false });
+  const strip = q(".ytfree-strip");
+  assert.ok(strip);
   assert.equal(strip.querySelector(".ytfree-btn-hub"), null);
   assert.equal(strip.style.getPropertyValue("--ytfree-strip-count"), "3");
 });
 
-test("Hub on the row goes to the hub", () => {
+test("Hub on the strip goes to the hub", () => {
   const { q, hubOpened } = build();
-  q(".ytfree-controls > .ytfree-btn-hub")?.click();
+  q(".ytfree-strip > .ytfree-btn-hub")?.click();
   assert.equal(hubOpened(), 1);
 });
 
