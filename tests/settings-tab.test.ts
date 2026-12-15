@@ -68,6 +68,7 @@ export class PluginSettingTab {
 export class Modal { constructor(app) { this.app = app; this.contentEl = el(); } open() { g.__opened.push(this); } close() {} setTitle() {} }
 export class Notice { constructor(text) { g.__notices.push(text); } }
 export const Platform = { get isDesktopApp() { return g.__desktop; } };
+export function requireApiVersion() { return false; }
 `;
 
 const HUB_STUB = `
