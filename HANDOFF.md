@@ -45,6 +45,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    2026-12-14). Needs Isaiah's Mac+iPhone test.
 4d. Premieres (2026-12-06, docs/V1-SCOPE-PREMIERES.md, PR #157): hub cards say "Premieres <day>,
    <time>" and get their length after airing. Needs Isaiah's on-device check.
+4e. Background audio on the phone (docs/V1-SCOPE-SEAMLESS-BACKGROUND.md, PR #155, Isaiah approved
+   the lock screen play 2026-12-14): paused video keeps the lock screen, fullscreen-lock hardening,
+   gap-free audio twin setting.
 5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
    `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
    (2026-11-27) and the row under the video (2026-12-13, replaced the 12-06 top row); that is the only layout now, the
