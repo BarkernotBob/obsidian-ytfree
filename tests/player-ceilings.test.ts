@@ -40,6 +40,8 @@ for (const key of [
 }
 g.activeWindow = win;
 g.activeDocument = win.document;
+// Obsidian's global DOM helper (src/mobile/innertube.ts asks a detached <video> about HLS).
+g.createEl = (tag: string) => win.document.createElement(tag);
 
 interface DomInfo {
   cls?: string | string[];

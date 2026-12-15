@@ -57,6 +57,6 @@ async function callPlayer(videoId: string, client: keyof typeof CLIENTS): Promis
 export function resolveMobileStream(videoId: string): Promise<ResolvedStream> {
   // The same test the player uses for `nativeHls`.
   const nativeHls =
-    Platform.isMobile && activeDocument.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== "";
+    Platform.isMobile && createEl("video").canPlayType("application/vnd.apple.mpegurl") !== "";
   return resolveFromClients((client) => callPlayer(videoId, client), nativeHls);
 }

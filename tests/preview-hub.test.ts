@@ -7,8 +7,24 @@ import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { addPreviewHubTab } from "../src/preview-hub.ts";
 
+// Obsidian's createEl, as much of it as addPreviewHubTab uses.
+function withCreateEl(win: Window): void {
+  const proto = win.HTMLElement.prototype as unknown as Record<string, unknown>;
+  proto.createEl = function (this: HTMLElement, tag: string, info: { cls?: string; text?: string; title?: string; attr?: Record<string, string> } = {}) {
+    const el = this.ownerDocument.createElement(tag);
+    if (info.cls) el.className = info.cls;
+    if (info.text !== undefined) el.textContent = info.text;
+    if (info.title !== undefined) el.title = info.title;
+    for (const [k, v] of Object.entries(info.attr ?? {})) el.setAttribute(k, v);
+    this.appendChild(el);
+    return el;
+  };
+}
+
 function tabs(withTranscript: boolean): HTMLElement {
-  const doc = new Window().document as unknown as Document;
+  const win = new Window();
+  withCreateEl(win);
+  const doc = win.document as unknown as Document;
   const row = doc.createElement("div");
   row.className = "ytfree-preview-tabs";
   const describe = doc.createElement("button");
