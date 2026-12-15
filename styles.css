@@ -5019,6 +5019,13 @@ body.ytfree-immersive-open .ytfree-preview-close {
   grid-column: 3;
 }
 
+/* Their icons carry the 10 inside the loop, so the lift that made room for
+   the old badge numeral would only push them off centre. */
+.ytfree-layout-row .ytfree-controls .ytfree-btn-back > svg,
+.ytfree-layout-row .ytfree-controls .ytfree-btn-forward > svg {
+  transform: none;
+}
+
 .ytfree-own-transport .ytfree-controls > .ytfree-btn-forward {
   grid-column: 5;
 }
@@ -5056,12 +5063,6 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-/* Collapsed by the reader: a slim seek bar under the row, because the seek
-   row went with the picture. */
-.ytfree-controls > .ytfree-rowseek {
-  display: none;
-}
-
 /* The note's own title is the file name, and the card in the description has
    the whole title: on a video note it gives its height back (2026-12-13). */
 .ytfree-has-docked .inline-title {
@@ -5075,35 +5076,6 @@ body.ytfree-immersive-open .ytfree-preview-close {
   content: "";
   display: block;
   height: var(--ytfree-open-room, 0px);
-}
-
-.ytfree-layout-row.is-collapsed:not(.is-collapsed-keyboard) .ytfree-controls > .ytfree-rowseek {
-  display: block;
-  grid-row: 2;
-  grid-column: 1 / -1;
-  width: calc(100% - 24px);
-  height: 4px;
-  margin: 4px 12px 8px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--interactive-accent) 0,
-    var(--interactive-accent) var(--ytfree-seek-fill, 0%),
-    var(--background-modifier-border) var(--ytfree-seek-fill, 0%)
-  );
-}
-
-.ytfree-controls > .ytfree-rowseek::-webkit-slider-runnable-track {
-  height: 4px;
-}
-
-.ytfree-controls > .ytfree-rowseek::-webkit-slider-thumb {
-  top: -5px;
-  width: 14px;
-  height: 14px;
-  border: none;
-  border-radius: 50%;
-  background: var(--interactive-accent);
 }
 
 /* The Options row for YouTube's player hides where the bar would have hidden

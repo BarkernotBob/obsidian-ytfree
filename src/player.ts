@@ -1727,46 +1727,20 @@ export class YtFreePlayer {
       ["ytfree-btn-back", BACK10_ICON],
       ["ytfree-btn-forward", FORWARD10_ICON],
     ] as const) {
+      // The loop with 10 inside it, and no text beside it (Isaiah, 2026-12-14).
       const el = pick(cls);
-      if (!(el instanceof HTMLButtonElement)) continue;
+      if (!el || el.tagName !== "BUTTON") continue;
       el.querySelector(".ytfree-btn-badge")?.remove();
-      this.paint(el, cls === "ytfree-btn-back" ? "−10s" : "+10s", icon);
+      this.paint(el as HTMLButtonElement, cls === "ytfree-btn-back" ? "−10s" : "+10s", icon);
     }
     // Pressing either is using the controls, so they stay up.
     for (const host of [top, seek]) {
       host.addEventListener("click", () => this.showTransport?.());
     }
 
-    // Collapsed, the picture folds away and the row stays — with a slim seek
-    // bar under it, because the one on the picture went with the picture.
-    if (this.options.onToggleCollapse) {
-      const range = bar.createEl("input", {
-        cls: "ytfree-rowseek",
-        attr: { type: "range", min: "0", max: "1000", step: "1", value: "0", "aria-label": "Seek" },
-      });
-      let dragging = false;
-      const paint = (): void => {
-        if (dragging) return;
-        const d = this.video.duration;
-        const at = Number.isFinite(d) && d > 0 ? Math.round((this.video.currentTime / d) * 1000) : 0;
-        range.value = String(at);
-        range.style.setProperty("--ytfree-seek-fill", `${at / 10}%`);
-      };
-      for (const event of ["timeupdate", "durationchange", "seeked", "emptied", "loadedmetadata"]) {
-        this.video.addEventListener(event, paint);
-      }
-      range.addEventListener("input", () => {
-        dragging = true;
-        range.style.setProperty("--ytfree-seek-fill", `${Number(range.value) / 10}%`);
-      });
-      range.addEventListener("change", () => {
-        dragging = false;
-        const d = this.video.duration;
-        if (Number.isFinite(d) && d > 0) this.video.currentTime = (Number(range.value) / 1000) * d;
-        paint();
-      });
-      paint();
-    }
+    // Collapsed, the picture folds away and the row stays, with no seek bar
+    // under it (Isaiah, 2026-12-14: "remove the progress slider from the
+    // collapsed video viewer").
   }
 
   /**

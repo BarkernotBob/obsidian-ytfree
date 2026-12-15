@@ -87,7 +87,11 @@ proto.find = function (this: El, selector: string) { return this.querySelector(s
 const OBSIDIAN = `data:text/javascript,${encodeURIComponent(`
   export const requestUrl = () => Promise.reject(new Error("no network in this test"));
   export const Platform = { isMobile: false, isDesktop: true, isIosApp: false, isAndroidApp: false, isMacOS: false };
-  export const setIcon = () => {};
+  export const setIcon = (el, icon) => {
+    const svg = el.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("data-icon", icon);
+    el.appendChild(svg);
+  };
   export const addIcon = () => {};
 `)}`;
 /** hls.js that records each instance's config and handlers. */
@@ -163,12 +167,20 @@ function build(opts: { collapse?: boolean; hub?: boolean; youtubeToggle?: boolea
 
 const classes = (el: Element | null): string => el?.getAttribute("class") ?? "";
 
-test("the row under the picture: Collapse, speed, Play, Share, Options, and no Hub", () => {
+test("the row under the picture: Collapse, speed, Back 10, Play, Forward 10, Share, Options, and no Hub", () => {
   const { wrapper, q } = build();
   assert.ok(wrapper.classList.contains("ytfree-layout-row"));
   const bar = q(".ytfree-controls");
   assert.ok(bar);
-  for (const cls of ["ytfree-btn-collapse", "ytfree-speed", "ytfree-btn-play", "ytfree-btn-share", "ytfree-btn-panel"]) {
+  for (const cls of [
+    "ytfree-btn-collapse",
+    "ytfree-speed",
+    "ytfree-btn-back",
+    "ytfree-btn-play",
+    "ytfree-btn-forward",
+    "ytfree-btn-share",
+    "ytfree-btn-panel",
+  ]) {
     assert.ok(bar.querySelector(`:scope > .${cls}`), `${cls} is on the row`);
   }
   // Hub left the row for the sections line (Isaiah, 2026-12-14).
@@ -178,7 +190,21 @@ test("the row under the picture: Collapse, speed, Play, Share, Options, and no H
   assert.equal(bar.querySelector(":scope > .ytfree-btn-fullscreen"), null);
 });
 
-test("on the picture: Back and Forward, PiP top-right, Fullscreen ending the seek row", () => {
+test("Back 10 and Forward 10 on the row are the loop icons with 10 inside, no text beside them", () => {
+  const { q } = build();
+  for (const [cls, icon] of [
+    ["ytfree-btn-back", "ytfree-back-10"],
+    ["ytfree-btn-forward", "ytfree-forward-10"],
+  ]) {
+    const el = q(`.ytfree-controls > .${cls}`);
+    assert.ok(el, `${cls} is on the row`);
+    assert.equal(el.querySelector("svg")?.getAttribute("data-icon"), icon);
+    assert.equal(el.textContent?.trim(), "", `${cls} has no text beside its icon`);
+    assert.equal(el.querySelector(".ytfree-btn-badge"), null);
+  }
+});
+
+test("on the picture: Back and Forward for fullscreen, PiP top-right, Fullscreen ending the seek row", () => {
   const { q } = build();
   assert.ok(q(".ytfree-transport-top > .ytfree-btn-pip"));
   assert.ok(q(".ytfree-seekrow > .ytfree-btn-fullscreen"));
@@ -231,8 +257,8 @@ test("with the YouTube toggle off, the Options row hides", () => {
   assert.ok(!q(".ytfree-panel-youtube")?.classList.contains("is-hidden"));
 });
 
-test("a slim seek bar is built for the collapsed row, and only where it can collapse", () => {
-  assert.ok(build().q(".ytfree-controls > .ytfree-rowseek"));
+test("no progress slider under the row when collapsed (Isaiah, 2026-12-14)", () => {
+  assert.equal(build().q(".ytfree-rowseek"), null);
   assert.equal(build({ collapse: false }).q(".ytfree-rowseek"), null);
   assert.equal(build({ collapse: false }).q(".ytfree-unfold"), null);
 });
