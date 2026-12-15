@@ -535,3 +535,8 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - Source = the latest GitHub release's `manifest.json`, once a day per device, device-local storage.
   **On by default** (Settings → Advanced), disclosed in the README. The plugin never installs
   anything itself (Obsidian policy forbids self-updating).
+### 2026-12-06 (description hashtags, Isaiah)
+
+- Nothing in a video's YouTube description becomes a vault tag. New notes escape `#word` as
+  `\#word`; older notes are fixed by the *Stop description hashtags being tags in all video notes*
+  command, which only touches the description section (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md).
