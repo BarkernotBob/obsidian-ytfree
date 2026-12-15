@@ -39,6 +39,13 @@ bot-flagged once. The old full live suite is parked as `npm run smoke:full`.
 
 On a clean main: `npm version X.Y.Z && git push --follow-tags`. See [HANDOFF.md](../HANDOFF.md).
 
+**Before the next release** (Isaiah's list; tick or remove items as they're done):
+
+- [ ] Update notice in the hub (PR #156, merged 2026-12-14; docs/V1-SCOPE-UPDATE-NOTICE.md)
+  ships in this release. After publishing, on an iPhone and a Mac still on the older version
+  with auto update off: the hub shows "YouTube for You X.Y.Z is available", **Update** opens
+  Obsidian's plugin page for YouTube for You, and **×** hides it until the next version.
+
 **No-ads check (GitHub #91).** Before a release that touches YouTube's player (the hosted
 page, `src/youtube-player.ts`, `src/mobile/youtube-embed.ts`), run the
 [device test](RESEARCH-EMBED-ADS.md#device-test): iPhone Safari baseline first, then 10

@@ -237,6 +237,26 @@ export class YtFreeSettingTab extends PluginSettingTab {
         folded: true,
         groups: [{ rows: this.advancedRows(desktopApp) }],
       },
+      {
+        name: "Help and feedback",
+        desc: "Report a bug, suggest an idea, or send feedback.",
+        groups: [{ rows: this.feedbackRows() }],
+      },
+    ];
+  }
+
+  /** docs/V1-SCOPE-FEEDBACK.md: one button to the Send feedback screen. */
+  private feedbackRows(): Row[] {
+    return [
+      {
+        name: "Send feedback or report a bug",
+        desc: "Opens a short form. Your report becomes a GitHub issue you review before sending, or you can copy it instead.",
+        aliases: ["bug", "report", "feedback", "idea", "suggestion", "help", "contact"],
+        build: (setting) =>
+          setting.addButton((button) =>
+            button.setButtonText("Send feedback").onClick(() => this.plugin.openFeedback()),
+          ),
+      },
     ];
   }
 
