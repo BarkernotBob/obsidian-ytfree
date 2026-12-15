@@ -13,6 +13,19 @@
 
 import { escapeDescription, linkifyTimestamps } from "./description.ts";
 import { mergeNotified } from "./notify.ts";
+import {
+  laterChoice,
+  laterIso,
+  normalizeSchedule,
+  normalizeSender,
+  type AlertSchedule,
+  type AlertSender,
+} from "./alert-digest.ts";
+
+/** `{ key: value }`, or nothing when there is no value, so absent stays absent. */
+function optional<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {
+  return (value === undefined ? {} : { [key]: value }) as { [P in K]?: V };
+}
 import { canonical } from "./synced-file.ts";
 import { historyMatches } from "./history.ts";
 import { DESCRIPTION_HEADING, NOTES_HEADING } from "./sections.ts";
@@ -80,6 +93,22 @@ export interface HubItem {
    * the backfill retrying it forever.
    */
   durationSeconds?: number | null;
+  /**
+   * ISO scheduled start of a premiere (or stream) that had not started when
+   * YouTube was asked. Kept after release: the card ages the video from it.
+   * See docs/V1-SCOPE-PREMIERES.md.
+   */
+  premiereAt?: string;
+  /**
+   * ISO time before which the duration backfill leaves this item alone: a
+   * premiere not started yet, a premiere still playing, or a failed ask.
+   */
+  durationRetryAt?: string;
+  /**
+   * ISO time a `null` duration was written by a build that knows premieres. A
+   * `null` without it is from before that fix and gets asked once more.
+   */
+  durationAskedAt?: string;
   /** null until the Shorts probe has run. */
   isShort: boolean | null;
   state: ItemState;
@@ -184,6 +213,15 @@ export interface SubscriptionsState {
    */
   notifiedVideos?: Array<{ id: string; at: string }>;
   /**
+   * The one device that sends alerts, and when to send (alert-digest.ts,
+   * docs/V1-SCOPE-ALERT-DIGEST.md). In the state file, not settings, because
+   * this file is the one every device re-reads and merges; the later choice wins.
+   */
+  alertSender?: AlertSender;
+  alertSchedule?: AlertSchedule;
+  /** When the last scheduled digest went out. The later stamp wins a merge. */
+  lastDigestAt?: string;
+  /**
    * Search results you removed, and channels you hid from search (issue 047).
    * Not the Hidden list and not tombstones for items: nothing here was ever in
    * the hub. See `search-blocklist.ts` for why an undo is an entry too.
@@ -258,6 +296,11 @@ export function normalizeState(raw: unknown): SubscriptionsState {
         Boolean(r) && typeof r.id === "string" && typeof r.at === "string",
     );
   }
+  const sender = normalizeSender(data.alertSender);
+  if (sender) state.alertSender = sender;
+  const schedule = normalizeSchedule(data.alertSchedule);
+  if (schedule) state.alertSchedule = schedule;
+  if (typeof data.lastDigestAt === "string") state.lastDigestAt = data.lastDigestAt;
   state.searchRemovedVideos = normalizeBlockList(data.searchRemovedVideos);
   state.searchHiddenChannels = normalizeBlockList(data.searchHiddenChannels);
   state.ageRestricted = normalizeBlockList(data.ageRestricted);
@@ -426,9 +469,18 @@ function mergeItem(mine: HubItem, theirs: HubItem): HubItem {
   // Guarded rather than assigned: writing `undefined` in would add the key to
   // an item that never had it, and "not asked yet" is a state the backfill
   // reads. See `durationSeconds` on `HubItem`.
-  if (merged.durationSeconds === undefined && loser.durationSeconds !== undefined) {
-    merged.durationSeconds = loser.durationSeconds;
+  // A real length beats "not asked" and "asked, no answer" alike: the side
+  // that asked after a premiere aired knows more than the one that asked before.
+  if (typeof merged.durationSeconds !== "number" && loser.durationSeconds !== undefined) {
+    if (typeof loser.durationSeconds === "number" || merged.durationSeconds === undefined) {
+      merged.durationSeconds = loser.durationSeconds;
+      if (typeof loser.durationSeconds === "number") {
+        delete merged.durationRetryAt;
+        delete merged.durationAskedAt;
+      }
+    }
   }
+  if (!merged.premiereAt && loser.premiereAt) merged.premiereAt = loser.premiereAt;
   if (merged.isShort === null) merged.isShort = loser.isShort;
   if (merged.views === null) merged.views = loser.views;
   if (!merged.published) merged.published = loser.published;
@@ -645,6 +697,9 @@ export function mergeStates(
     // you have already been told about is still a video you have already been
     // told about.
     notifiedVideos: mergeNotified(mine.notifiedVideos ?? [], theirs.notifiedVideos ?? []),
+    ...optional("alertSender", laterChoice(mine.alertSender, theirs.alertSender, (x) => x.id)),
+    ...optional("alertSchedule", laterChoice(mine.alertSchedule, theirs.alertSchedule)),
+    ...optional("lastDigestAt", laterIso(mine.lastDigestAt, theirs.lastDigestAt)),
     // Sorted before the cap, so both devices keep the same newest ones.
     deletedVideos: [...deletions]
       .filter(([id]) => !live.has(id))
@@ -1191,8 +1246,10 @@ export function expireItems(
       const seen = Date.parse(item.seenAt);
       return Number.isFinite(seen) ? seen >= cutoff : true;
     }
-    const published = Date.parse(item.published);
-    return Number.isFinite(published) ? published >= cutoff : true;
+    // A premiere ages from when it airs, so one scheduled further out than the
+    // expiry window is still there to watch (docs/V1-SCOPE-PREMIERES.md).
+    const times = [Date.parse(item.published), Date.parse(item.premiereAt ?? "")].filter(Number.isFinite);
+    return times.length > 0 ? Math.max(...times) >= cutoff : true;
   });
 
   // The cap, applied to the tombstones only. Sorted by when they were hidden,
@@ -1483,12 +1540,119 @@ export function relativeAge(published: string, now: Date): string {
   return "just now";
 }
 
+/** A premiere that has not aired yet, as of `now`. */
+export function isUpcomingPremiere(item: Pick<HubItem, "premiereAt">, now: Date): boolean {
+  const start = Date.parse(item.premiereAt ?? "");
+  return Number.isFinite(start) && start > now.getTime();
+}
+
+/**
+ * "Premieres today, 3:00 PM", "Premieres tomorrow, 9:30 AM" or
+ * "Premieres Sat, Dec 13, 3:00 PM", in the device's own time zone.
+ */
+export function premiereText(premiereAt: string, now: Date): string {
+  const start = new Date(premiereAt);
+  if (!Number.isFinite(start.getTime())) return "";
+  const time = start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  let day: string;
+  if (dayKey(start) === dayKey(now)) day = "today";
+  else if (dayKey(start) === dayKey(tomorrow)) day = "tomorrow";
+  else {
+    day = start.toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      ...(start.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+    });
+  }
+  return `Premieres ${day}, ${time}`;
+}
+
+/**
+ * The "when" on a card. A premiere not aired yet says when it will; one that
+ * has aired is aged from its premiere rather than from when it was scheduled,
+ * which is the date the feed carries.
+ */
+export function itemAge(item: HubItem, now: Date): string {
+  if (item.premiereAt) {
+    if (isUpcomingPremiere(item, now)) return premiereText(item.premiereAt, now);
+    const aired = relativeAge(item.premiereAt, now);
+    if (aired) return aired;
+  }
+  return relativeAge(item.published, now);
+}
+
+/**
+ * What one player answer says about an item's length and premiere, written
+ * onto it (docs/V1-SCOPE-PREMIERES.md).
+ *
+ * An upcoming or live answer has `lengthSeconds: "0"`, which is "not yet", so
+ * the length stays unknown and a retry time is set: the premiere's start, then
+ * hourly while it plays. Only a plain answer with no length is recorded as
+ * `null` ("asked, YouTube would not say"), and that is stamped so it is not
+ * mistaken for one of the pre-fix `null`s that get one more ask. A length the
+ * item already has is never replaced by no length.
+ */
+export function applyVideoDetails(
+  item: HubItem,
+  details: { answered: boolean; durationSeconds: number | null; upcoming: boolean; live: boolean; premiereAt: string },
+  now: Date,
+): void {
+  if (details.premiereAt) item.premiereAt = details.premiereAt;
+  if (typeof details.durationSeconds === "number" && details.durationSeconds > 0) {
+    item.durationSeconds = details.durationSeconds;
+    delete item.durationRetryAt;
+    delete item.durationAskedAt;
+    return;
+  }
+  if (typeof item.durationSeconds === "number") return;
+  const hourLater = new Date(now.getTime() + DURATION_RETRY_MS).toISOString();
+  if (!details.answered) {
+    // Offline or a bot check: nothing learned. Try again later.
+    item.durationRetryAt = hourLater;
+    return;
+  }
+  if (details.upcoming || details.live) {
+    if (item.durationSeconds !== undefined) delete item.durationSeconds;
+    const start = Date.parse(item.premiereAt ?? "");
+    item.durationRetryAt =
+      details.upcoming && Number.isFinite(start) && start > now.getTime()
+        ? new Date(start + PREMIERE_GRACE_MS).toISOString()
+        : hourLater;
+    return;
+  }
+  item.durationSeconds = null;
+  item.durationAskedAt = now.toISOString();
+  delete item.durationRetryAt;
+}
+
+/** How long a still-live or unanswered duration ask waits before the next. */
+export const DURATION_RETRY_MS = 3600_000;
+/** After a premiere's start, before its length is asked for. */
+export const PREMIERE_GRACE_MS = 10 * 60_000;
+
+/**
+ * Whether the duration backfill should ask about this item now, and how
+ * urgently: 1 = never asked, 2 = a pre-fix `null` getting its one more ask,
+ * 0 = not now.
+ */
+export function durationDue(item: HubItem, now: Date): 0 | 1 | 2 {
+  if (item.state === "dismissed") return 0;
+  if (typeof item.durationSeconds === "number") return 0;
+  const retry = Date.parse(item.durationRetryAt ?? "");
+  if (Number.isFinite(retry) && retry > now.getTime()) return 0;
+  if (item.durationSeconds === undefined) return 1;
+  return item.durationAskedAt ? 0 : 2;
+}
+
 /**
  * The second line of a card, on a screen wide enough to spend on it: who,
  * when, how many, and every flag the item carries, spelled out.
  */
 export function deskSub(item: HubItem, now: Date): string {
-  const bits = [item.channelTitle, relativeAge(item.published, now), formatViews(item.views)];
+  const bits = [item.channelTitle, itemAge(item, now), formatViews(item.views)];
   if (item.isShort) bits.push("Short");
   // Where it came from, and whether it is already seen. A Watch Later item has
   // no publish date, so without the label it looks like a bug.
@@ -1529,7 +1693,7 @@ export function phoneSub(item: HubItem, now: Date): string {
  * which cuts precisely the wrong one.
  */
 export function phoneSubParts(item: HubItem, now: Date): { channel: string; trailing: string } {
-  const age = relativeAge(item.published, now);
+  const age = itemAge(item, now);
   const origin =
     item.origin === "search"
       ? "Search"

@@ -13,6 +13,8 @@ row of controls under the video, "like the old style", with the rarely used ones
   10 moved to the row, 2026-12-14), the seek row with Fullscreen at its end. Fades after 3 s while playing;
   a second tap hides it. Double-tap skip, hold for 2× and the swipes are unchanged.
 - **Purple progress line** stays on the picture while the controls are hidden.
+- **Even rows** (Isaiah, 2026-12-14): the controls row and the sections line are both 54 tall,
+  sharing their old 108 (52 + 56) evenly.
 - **HD (YouTube's player) moved into Options** as a "YouTube's player (HD)" switch. While YouTube's
   player is up, its button shows in Play's place on the row as the way back.
 - **Strip** is Notes, Description, Transcript, then **Hub at its far right** (Isaiah, 2026-12-14:
@@ -41,6 +43,7 @@ row of controls under the video, "like the old style", with the rarely used ones
 4. Options has "YouTube's player (HD)"; turning it on switches to YouTube's player at the same second,
    and the button in Play's place (or the switch) switches back.
 5. The strip shows Notes, Description, Transcript, then Hub at the far right.
+5b. The controls row and the sections line under it are the same height (54 each).
 5a. In Preview, the tab row reads Description, Hub, Transcript; Hub closes the sheet and shows the hub.
 6. Collapse leaves the row and shows no progress slider under it.
 7. Opening a video note: no big note title, Properties are above the screen, and scrolling up shows them.
@@ -64,6 +67,8 @@ row of controls under the video, "like the old style", with the rarely used ones
    Tap Collapse again: the picture is back.
 9. Tap Description in the strip: the description opens with a card at its top showing the title,
    length and upload date, and the channel with Subscribe. Fold the description: the card goes too.
+9a. Compare the row with Play and the Notes / Description / Transcript line under it: they are the
+    same height.
 10. Look at the Notes / Description / Transcript line: Hub (grid) is at its far right. Tap it: the
     hub opens.
 10a. In the hub, open a video's Preview. Under the picture the tabs read Description, Hub,

@@ -41,6 +41,10 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
 4b. Description hashtags no longer become vault tags (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md, PR #159):
    new notes escape `#word`; one-off command fixes older notes. Needs Isaiah's iPhone check.
+4c. Alerts: one sender + scheduled digest (docs/V1-SCOPE-ALERT-DIGEST.md, PR #153, merged
+   2026-12-14). Needs Isaiah's Mac+iPhone test.
+4d. Premieres (2026-12-06, docs/V1-SCOPE-PREMIERES.md, PR #157): hub cards say "Premieres <day>,
+   <time>" and get their length after airing. Needs Isaiah's on-device check.
 4e. Background audio on the phone (docs/V1-SCOPE-SEAMLESS-BACKGROUND.md, PR #155, Isaiah approved
    the lock screen play 2026-12-14): paused video keeps the lock screen, fullscreen-lock hardening,
    gap-free audio twin setting.
