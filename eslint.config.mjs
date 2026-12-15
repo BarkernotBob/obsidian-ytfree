@@ -13,4 +13,12 @@ export default defineConfig([
       },
     },
   },
+  {
+    // The store's scan listed this one as a Warning on 0.2.3, and the plugin's
+    // Review rating dropped for it (2026-12-15). An error here, so it can't ship
+    // again. The other warnings this config reports are not ones the store's
+    // scan raised.
+    files: ["src/**/*.ts"],
+    rules: { "obsidianmd/prefer-create-el": "error" },
+  },
 ]);
