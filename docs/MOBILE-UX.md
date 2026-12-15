@@ -10,6 +10,16 @@ Watch Later note.
 
 ## 1. The hub — menu structure
 
+> **Current layout (0.2.4, Isaiah 2026-12-15).** The drawings below are the
+> first version. Now the top of the phone hub is one block: three equal 48pt
+> buttons spread across the width (Filter, Search YouTube, Sync), then the
+> pills Inbox · Saved · Everything · More, then the count. More opens a menu of
+> In progress, History and Hidden, and reads as the chosen one's name while it
+> is showing. Filter opens the panel: the "Filter these videos" box, then the
+> channels; it is lit while a query or a channel narrows the list. Scrolling
+> down slides the whole block away; scrolling up brings it back. The rules
+> below (selection closes the panel, overlay not a row) still hold.
+
 One screen, three zones, and only one of them is a menu.
 
 ```

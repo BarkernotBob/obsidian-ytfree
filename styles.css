@@ -2737,54 +2737,47 @@ body.ytfree-immersive-open {
 /* ----------------------------------------------------------- hub: phone ---
    A phone gets a different menu, not a narrower one. The 200px channel column
    left a 390pt screen with no room for a title and pushed the card sideways
-   into a horizontal scroll; here the filters and the channels collapse behind
-   one disclosure, and any selection closes it again. See docs/MOBILE-UX.md. */
+   into a horizontal scroll; here the channels sit behind the Filter button, and
+   any selection closes the menu again. See docs/MOBILE-UX.md. */
 
 .ytfree-hub.ytfree-phone .ytfree-hub-header {
-  padding: 0.4em 0.6em;
-  gap: 0.4em;
+  padding: 4px 16px;
+  gap: 0;
 }
 
-/* Flexible with min-width:0, so a long channel name truncates instead of
-   pushing the sync button off the screen. */
-.ytfree-hub-select {
+/* Filter, Search YouTube and Sync spread across the whole header as three
+   equal, bigger buttons (Isaiah, 2026-12-15). */
+.ytfree-hub.ytfree-phone .ytfree-hub-actions {
   flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
-  height: 40px;
-  padding: 0 0.7em;
-  box-sizing: border-box;
-  border: 1px solid var(--background-modifier-border);
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ytfree-hub.ytfree-phone .ytfree-hub-actions .ytfree-hub-icon-button,
+.ytfree-hub.ytfree-phone .ytfree-hub-actions .ytfree-hub-browse-button {
+  flex: 1 1 0;
+  width: auto;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
   border-radius: var(--radius-m);
-  background: var(--interactive-normal);
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-normal);
-  box-shadow: none;
+  --icon-size: 24px;
 }
 
-.ytfree-hub-select-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.ytfree-hub.ytfree-phone .ytfree-hub-actions .svg-icon {
+  width: 24px;
+  height: 24px;
 }
 
-/* Rotation only — no size or weight change, so opening the menu cannot
-   re-measure the bar it lives in. */
-.ytfree-hub-select-chevron {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  --icon-size: 16px;
+/* Lit while a filter or a channel narrows the list, so a short list never
+   looks like a broken one. */
+.ytfree-hub.ytfree-phone .ytfree-hub-filter-toggle.is-set,
+.ytfree-hub.ytfree-phone .ytfree-hub-filter-toggle.is-open {
+  color: var(--text-accent);
 }
 
-.ytfree-hub-select.is-open .ytfree-hub-select-chevron {
-  transform: rotate(180deg);
+.ytfree-hub.ytfree-phone .ytfree-hub-filter-toggle.is-open {
+  background: var(--background-modifier-hover);
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-body {
@@ -2815,7 +2808,7 @@ body.ytfree-immersive-open {
    visibility, so opening or closing the menu moves nothing underneath. */
 .ytfree-hub-scrim {
   position: absolute;
-  inset: 0;
+  inset: var(--ytfree-hub-head-height, 0px) 0 0 0;
   z-index: 1;
   background: var(--background-primary);
   opacity: 0.65;
@@ -2831,7 +2824,7 @@ body.ytfree-immersive-open {
 .ytfree-hub-menu {
   position: absolute;
   z-index: 2;
-  top: 0;
+  top: var(--ytfree-hub-head-height, 0px);
   left: 0;
   right: 0;
   height: 62%;
@@ -5392,12 +5385,9 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
   display: none;
 }
 
-.ytfree-hub.ytfree-phone .ytfree-hub-search {
-  display: none;
-}
-
-.ytfree-hub.ytfree-phone.ytfree-hub-filtering .ytfree-hub-search {
-  display: flex;
+/* The filter box lives at the top of the Filter menu, above the channels. */
+.ytfree-hub.ytfree-phone .ytfree-hub-menu .ytfree-hub-search {
+  padding: 12px 0 4px;
 }
 
 .ytfree-hub.ytfree-phone .ytfree-hub-pills {
@@ -5409,14 +5399,23 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
   padding: 0 12px;
 }
 
-.ytfree-hub.ytfree-phone.ytfree-hub-filtering .ytfree-hub-filter-toggle {
-  color: var(--text-accent);
+/* More: History, In progress and Hidden. Says which while one is showing. */
+.ytfree-hub-filter-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ytfree-hub-filter-more-chevron {
+  display: flex;
+  --icon-size: 14px;
 }
 
 /*
- * Scrolled down: only the header row stays. The filter box, the pills and the
+ * Scrolled down: the whole block goes — the three buttons, the pills and the
  * count float over the top of the list (which starts its first card under
- * them, by the block's measured height) and slide up behind the header. A
+ * them, by the block's measured height) and slide up out of view together
+ * (Isaiah, 2026-12-15); scrolling back up brings them back. A
  * slide, not `display: none`: folding must not change the list's size, or the
  * list's end moves, the browser pulls the scroll back, and that reads as
  * scrolling up — the bounce at the bottom (see src/fold.ts).
@@ -5453,11 +5452,6 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
   }
 }
 
-.ytfree-hub.ytfree-phone .ytfree-hub-browse-button {
-  width: 40px;
-  padding: 0;
-  justify-content: center;
-}
 
 /* ------------------------------------------------------------------ Send feedback
    docs/V1-SCOPE-FEEDBACK.md. The hub's link sits at the foot of the channel
