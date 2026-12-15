@@ -49,6 +49,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
 6a. #160 (nightly): Web Clipper template escapes description hashtags (`\#shorts`), as #159.
    Isaiah re-imports the template and clips one video to confirm.
+6b. Update-available notice in the hub (docs/V1-SCOPE-UPDATE-NOTICE.md, PR #156): merged
+   2026-12-14; needs Isaiah's on-device check that Update opens Obsidian's plugin page on iPhone and
+   Mac. It can only be seen for real once a release newer than the installed one exists.
 7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 

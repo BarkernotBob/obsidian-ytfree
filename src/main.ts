@@ -53,6 +53,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from "./settings.ts";
 import { YtFreeSettingTab } from "./settings-tab.ts";
 import type { YtFreeSettings } from "./settings.ts";
 import { appLocalCopy } from "./synced-file.ts";
+import { LATEST_MANIFEST_URL, UpdateChecker } from "./update-check.ts";
 import { ProgressStore } from "./progress-store";
 import { HistoryStore } from "./history-store.ts";
 import type { HistoryMeta } from "./history.ts";
@@ -204,6 +205,8 @@ function localStore(key: string): AnswerStore {
 const HANDOFF_PLAYER_WAIT_MS = 8_000;
 
 const TIDY_SETTLE_MS = 60_000;
+/** How long after start the daily update check waits, so it never competes with opening the vault. */
+const UPDATE_CHECK_DELAY_MS = 10_000;
 const TIDY_INTERVAL_MS = 24 * 3600_000;
 
 /** The rendered timestamp link an event landed on, or null. */
@@ -532,6 +535,8 @@ export default class YtFreePlugin extends Plugin {
   subscriptions!: SubscriptionsStore;
   /** Where each video got to, so reopening a note does not start at 0:00. */
   progress!: ProgressStore;
+  /** "A newer version is out" for the hub (see `update-check.ts`). */
+  updateChecker!: UpdateChecker;
   /** Every video you have watched, and for how long (GitHub #48). Never pruned. */
   history!: HistoryStore;
   /** What a Preview sheet said about its video, for history: a search result has no hub row or note. */
@@ -554,6 +559,7 @@ export default class YtFreePlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    this.setupUpdateCheck();
     // Why a video played where it did, in youtube-player-log.txt (2026-12-14).
     setStreamLog((line) => this.youtubeLog(line));
     // A bot-check pause outlives a reload (GitHub #31): it is about this
@@ -1154,6 +1160,29 @@ export default class YtFreePlugin extends Plugin {
    * index is thousands of rows, and settings should not be rewritten every time
    * a poll lands.
    */
+  /**
+   * The update notice. Device-local (never synced) because what is installed,
+   * and what was dismissed, is per device. A few seconds after start, so it
+   * never competes with opening the vault; then an hourly "is a day up yet".
+   */
+  private setupUpdateCheck(): void {
+    this.updateChecker = new UpdateChecker({
+      installed: this.manifest.version,
+      appVersion: apiVersion,
+      storage: {
+        read: (key) => this.app.loadLocalStorage(key) as unknown,
+        write: (key, value) => this.app.saveLocalStorage(key, value),
+      },
+      fetchManifest: async () => (await requestUrl({ url: LATEST_MANIFEST_URL, throw: true })).json as unknown,
+      enabled: () => this.settings.checkForUpdates,
+      log: (message) => console.debug(`YouTube for You: ${message}`),
+    });
+    this.app.workspace.onLayoutReady(() => {
+      this.registerInterval(window.setTimeout(() => void this.updateChecker.checkIfDue(), UPDATE_CHECK_DELAY_MS));
+    });
+    this.registerInterval(window.setInterval(() => void this.updateChecker.checkIfDue(), 60 * 60 * 1000));
+  }
+
   private setupSubscriptions(): void {
     this.registerView(
       HUB_VIEW_TYPE,
@@ -1182,6 +1211,8 @@ export default class YtFreePlugin extends Plugin {
           this.history,
           // Send feedback, at the foot of the channel list (docs/V1-SCOPE-FEEDBACK.md).
           () => this.openFeedback(),
+          // "A newer version is out" above the list.
+          this.updateChecker,
         ),
     );
 
