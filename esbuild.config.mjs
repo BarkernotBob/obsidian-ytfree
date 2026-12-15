@@ -2,6 +2,7 @@ import esbuild from "esbuild";
 import process from "process";
 import { readFileSync } from "fs";
 import { builtinModules } from "node:module";
+import { assertSoundCss } from "./scripts/check-css.mjs";
 
 // Both spellings, e.g. `fs` and `node:fs`, as the builtin-modules package listed them.
 const builtins = [...builtinModules, ...builtinModules.map((m) => `node:${m}`)];
@@ -61,6 +62,7 @@ const ctx = await esbuild.context({
 if (prod) {
   await ctx.rebuild();
   assertNoNodeRequires("main.js");
+  assertSoundCss("styles.css");
   process.exit(0);
 } else {
   await ctx.watch();

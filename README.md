@@ -111,8 +111,15 @@ you or your vault to its author or anyone else.
 - **The YouTube for You player page** (`barkernotbob.github.io/obsidian-ytfree/player/`, served
   by GitHub Pages): only when a video falls back to YouTube's own player, which then loads from
   YouTube as usual.
+- **GitHub** (`github.com`, this plugin's release page): once a day, the hub reads the latest
+  release's `manifest.json` to say when a newer version is available. A plain download of a
+  public file; nothing about you is sent, and nothing is installed (Obsidian's own Community
+  plugins page does the updating). Off in Settings → Advanced → Check for plugin updates.
 - **An alert address you enter** (optional, blank by default): when you set one, new videos are
   posted there.
+- **Send feedback** (only when you press its Send button): your report, and the app info shown
+  on that screen if you leave it on, go to the author's feedback relay (`script.google.com`), which
+  posts them as a public GitHub issue. Open on GitHub and Copy send nothing themselves.
 
 **Your files.** YouTube for You runs no other program and reads or writes nothing outside your
 vault. Its own data is in `.obsidian/plugins/ytfree/`. (Older versions that had YouTube sign-in

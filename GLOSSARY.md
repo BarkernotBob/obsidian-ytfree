@@ -490,6 +490,14 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
   YouTube's feed (Isaiah: "I want to be clear up front this is within obsidian"). The ad wording
   is Isaiah's. "Auto-timestamped" is accurate: *Timestamp every new line* is on by default.
 
+### 2026-12-02 (Preview sideways on a phone; Isaiah's report, Claude's layout call)
+
+- **Phone landscape Preview = player left, everything else right.** Isaiah reported the sideways
+  Preview as "impossible to see and use" (166 x 94 pt picture, overlapping controls). The player
+  takes the left column at full height (smaller of 58% of the width and 16:9 of the free height);
+  title, facts, the four buttons and the tabs are on the right. Reading a tab hides the title,
+  facts and buttons, as upright. Claude's call, open to change after Isaiah's phone test.
+
 ### 2026-12-04 (new-video alerts, Isaiah)
 
 - New-video phone alerts use the **built-in Alerts page** (webhook to ntfy.sh, Format Text), not a
@@ -497,6 +505,41 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - Tapping an alert opens the video **in the plugin** (ad-free) via `obsidian://ytfree?url=…`;
   several videos or the test open the subscriptions hub.
 
+### 2026-12-04 (video start blip, #150; [scope](docs/V1-SCOPE-START-ONCE.md))
+
+- **Start once**: with HD wanted, the first Play waits up to 5 s for HD and starts once instead of
+  starting 360p and swapping mid-play. HD later than that still swaps in (Claude's call; the wait
+  length is open to Isaiah's pick).
+- The pop back after a swap is fixed by `startPosition` at the resume point (#152, merged).
+
+### 2026-12-06 (send feedback, Isaiah; [scope](docs/V1-SCOPE-FEEDBACK.md))
+
+- **Users send feedback from inside the plugin** ("Go", Isaiah): a Send feedback screen opens a
+  pre-filled GitHub issue (Bug report / Idea / Feedback forms, label `user-report`), or copies the
+  report. No backend, no sign-in. Reached from the command palette, Settings → Help and feedback,
+  the hub menu, and **the player's ⋯ pop-out** (Isaiah's addition).
+
+### 2026-12-14 (phone videos falling back to YouTube's player; Isaiah's report)
+
+- **Phone 360p comes from the VISIONOS client first, then ANDROID, then IOS HLS.** Isaiah's iPhone
+  showed "YouTube offered no single-file format" on most videos: ANDROID no longer hands out a
+  usable itag 18. VISIONOS is yt-dlp's current default for clients that run no player script and
+  needs no PO token per yt-dlp. A bot check or age gate still ends the walk at once. No PO-token
+  generation.
+
+### 2026-12-06 (update notice, Isaiah asked; details Claude's call, open to change)
+
+- **The hub says when a newer version is out** ("for people who leave auto update off"). One line
+  above the list, Update opens `obsidian://show-plugin?id=ytfree` (Obsidian's own updater), × hides
+  it until the next version. Scope: docs/V1-SCOPE-UPDATE-NOTICE.md.
+- Source = the latest GitHub release's `manifest.json`, once a day per device, device-local storage.
+  **On by default** (Settings → Advanced), disclosed in the README. The plugin never installs
+  anything itself (Obsidian policy forbids self-updating).
+### 2026-12-06 (description hashtags, Isaiah)
+
+- Nothing in a video's YouTube description becomes a vault tag. New notes escape `#word` as
+  `\#word`; older notes are fixed by the *Stop description hashtags being tags in all video notes*
+  command, which only touches the description section (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md).
 ### 2026-12-06 (background audio on the phone, Isaiah)
 
 - Paused video: the lock-screen card must be **accurate** (shows paused, clock still). Isaiah chose
