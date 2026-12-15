@@ -215,6 +215,22 @@
   opacity: 1;
 }
 
+/*
+ * With our own controls, the quality chip comes and goes with them (Isaiah,
+ * 2026-12-15): it shows when a tap (or a drag on the seek bar) brings the
+ * controls up, and not on its own over a playing picture or on hover. After
+ * the two rules above so it wins at the same weight.
+ */
+.ytfree-own-transport .ytfree-quality.has-text {
+  opacity: 0;
+}
+
+.ytfree-own-transport.is-transport-shown .ytfree-quality.has-text {
+  opacity: 1;
+  /* Over the controls' scrim (also 3), not dimmed under it; it takes no taps. */
+  z-index: 4;
+}
+
 :fullscreen .ytfree-quality {
   visibility: hidden;
 }
