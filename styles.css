@@ -5172,17 +5172,20 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
   gap: 0;
 }
 
-/* The speed: a pill that fits "1.25×". Obsidian's select keeps 12px + 30px of
-   padding and an arrow image, which left no room for it (2026-12-06). */
+/* The speed: a cell that fits "1.25×". Obsidian's select keeps 12px + 30px of
+   padding and an arrow image, which left no room for it (2026-12-06). No fill
+   of its own, like the buttons beside it (Isaiah, 2026-12-15). */
 .ytfree-own-transport .ytfree-controls > select.ytfree-speed,
-.ytfree-own-transport .ytfree-controls > select.ytfree-speed:hover {
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed:hover,
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed:active,
+.ytfree-own-transport .ytfree-controls > select.ytfree-speed:focus:not(:focus-visible) {
   width: 100%;
   max-width: 56px;
   height: 32px;
   padding: 0 4px;
   border: none;
   border-radius: 999px;
-  background-color: var(--background-modifier-hover);
+  background-color: transparent;
   background-image: none;
   box-shadow: none;
   letter-spacing: 0;
