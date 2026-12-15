@@ -57,7 +57,12 @@ export function trimPlayerAnswer(response: unknown): unknown {
   const streaming = r.streamingData;
   const details = r.videoDetails;
   return {
-    playabilityStatus: status && { status: status.status, reason: status.reason },
+    playabilityStatus: status && {
+      status: status.status,
+      reason: status.reason,
+      // A premiere's start time lives here (docs/V1-SCOPE-PREMIERES.md).
+      liveStreamability: status.liveStreamability,
+    },
     streamingData: streaming && {
       expiresInSeconds: streaming.expiresInSeconds,
       formats: streaming.formats,
@@ -70,6 +75,8 @@ export function trimPlayerAnswer(response: unknown): unknown {
       channelId: details.channelId,
       author: details.author,
       title: details.title,
+      isUpcoming: details.isUpcoming,
+      isLive: details.isLive,
     },
     captions: r.captions,
     microformat: r.microformat,

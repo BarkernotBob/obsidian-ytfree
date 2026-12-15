@@ -117,6 +117,7 @@ import {
   normaliseHeadings,
   notesWriteTarget,
   sectionEnd,
+  untagDescription,
 } from "./sections";
 import { notesToTidy, sweepNote } from "./tidy";
 import type { SweepHub, TidyCandidate } from "./tidy";
@@ -124,6 +125,7 @@ import { needsYouTubePlayer, YtFreePlayer } from "./player";
 import { AllTiersFailedError, TierFailures } from "./tier-failures";
 import type { NowPlaying } from "./player";
 import { showThumbnail, thumbnailCandidates } from "./thumbnail";
+import { logLine } from "./youtube-player.ts";
 import {
   extractVideoId,
   StreamCache,
@@ -157,6 +159,9 @@ export const LOCAL_MEDIA_KEY = "local_media";
  * is never as still as a mouse, so zero tolerance would make every timestamp
  * link a coin flip; anything past this is a scroll or a text selection.
  */
+/** Debug lines about leaving the app or fullscreen also go to the log file (see `debug`). */
+const BACKGROUND_LOG = /^(keep playing|background hold|fullscreen)/;
+
 const TAP_SLOP_PX = 10;
 
 /** How long a Smart Speed setting has to settle before a producer re-runs. */
@@ -1117,8 +1122,41 @@ export default class YtFreePlugin extends Plugin {
       callback: () => void this.normaliseHeadingsInActiveNote(),
     });
 
+    this.addCommand({
+      id: "untag-descriptions",
+      name: "Stop description hashtags being tags in all video notes",
+      callback: () => void this.untagAllDescriptions(),
+    });
+
     this.settingTab = new YtFreeSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
+  }
+
+  /**
+   * Escape the hashtags in the description of every video note, so a
+   * creator's `#shorts` stops showing up in the vault's tags. New notes are
+   * written escaped; this is the one-off for the ones written before that.
+   *
+   * A command, not a migration on load, for the same reason as
+   * `normaliseHeadingsInActiveNote`: nothing rewrites files behind the
+   * reader's back. Only the description section changes (see
+   * `untagDescription`), and a note with nothing to escape is not written at
+   * all, so its modified time and sync state stay put.
+   */
+  private async untagAllDescriptions(): Promise<void> {
+    let changed = 0;
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (!this.videoIdForNote(file.path)) continue;
+      const before = await this.app.vault.cachedRead(file);
+      if (untagDescription(before) === before) continue;
+      await this.app.vault.process(file, (content) => untagDescription(content));
+      changed++;
+    }
+    new Notice(
+      changed === 0
+        ? "YouTube for You: no video note has a hashtag left to escape."
+        : `YouTube for You: escaped the description hashtags in ${changed} ${changed === 1 ? "note" : "notes"}.`,
+    );
   }
 
   /**
@@ -1270,6 +1308,21 @@ export default class YtFreePlugin extends Plugin {
 
     // What this session has asked YouTube for (GitHub #36), so a flag can be
     // traced to a number rather than a guess.
+    // Background-audio test (2026-12-06): does an <audio> element play
+    // through leaving the app without the video's hiccup?
+    this.addCommand({
+      id: "test-audio-only",
+      name: "Test background audio (audio only)",
+      checkCallback: (checking) =>
+        this.developerCommand(checking, () => {
+          const entry = this.watchingEntry();
+          new Notice(
+            `YouTube for You: ${entry ? entry.player.toggleAudioOnlyTest() : "play a video first, then run this."}`,
+            8000,
+          );
+        }),
+    });
+
     this.addCommand({
       id: "show-youtube-requests",
       name: "Show YouTube requests this session",
@@ -1380,6 +1433,12 @@ export default class YtFreePlugin extends Plugin {
    */
   private async maybePoll(): Promise<void> {
     if (botCheck.isPaused()) return;
+    // A scheduled alert digest checks every channel itself before it sends
+    // (docs/V1-SCOPE-ALERT-DIGEST.md), so it stands in for this minute's poll.
+    if (await this.subscriptions.runDigestIfDue()) {
+      this.refreshHub();
+      return;
+    }
     // Every channel once per period (GitHub #66: measured safe, no rounds).
     const gap = Math.max(5, this.settings.subscriptionsPollMinutes) * 60_000;
     if (!pollIsDue(this.subscriptions.state, Date.now(), gap, Platform.isDesktopApp)) return;
@@ -2200,7 +2259,7 @@ export default class YtFreePlugin extends Plugin {
 
       // The document arrives after the view does. An empty editor here means
       // "not loaded yet", not "empty note" — the note has frontmatter at least.
-      let content = "";
+      let content: string;
       try {
         content = view.editor?.getValue() ?? "";
       } catch {
@@ -2246,7 +2305,7 @@ export default class YtFreePlugin extends Plugin {
     const settle = (): boolean => {
       if (view.file?.path !== path || this.settled.get(view) !== path) return true;
       if (this.writingAskedAt >= openedAt) return true;
-      let content = "";
+      let content: string;
       try {
         content = view.editor?.getValue() ?? "";
       } catch {
@@ -2343,7 +2402,7 @@ export default class YtFreePlugin extends Plugin {
       const view = this.viewForPath(path);
       if (!view) return;
 
-      let content = "";
+      let content: string;
       try {
         content = view.editor?.getValue() ?? "";
       } catch {
@@ -2378,7 +2437,7 @@ export default class YtFreePlugin extends Plugin {
     const view = this.viewForPath(file.path);
     if (!view) return;
 
-    let content = "";
+    let content: string;
     try {
       content = view.editor?.getValue() ?? "";
     } catch {
@@ -2647,7 +2706,7 @@ export default class YtFreePlugin extends Plugin {
     // The answer Play already has, when there is one (desktop); else one call.
     const kept = this.ytInfo.peek(videoId);
     const info = kept ? await kept.catch(() => null) : null;
-    let heatmap: VideoInfo["heatmap"] = [];
+    let heatmap: VideoInfo["heatmap"];
     let answered = true;
     if (info) heatmap = info.heatmap ?? [];
     else {
@@ -3894,6 +3953,8 @@ export default class YtFreePlugin extends Plugin {
         // builds its own `.ytfree-stage` around the video, which is what the
         // line needs to be able to sit on the picture's bottom edge.
         mediaHost: mobile ? media : undefined,
+        // Gap-free background audio (src/audio-twin.ts), a phone setting.
+        audioTwin: mobile && this.settings.seamlessBackgroundAudio,
         // Ours everywhere, tools on the picture's top row (Isaiah, 2026-11-27
         // and 2026-12-06).
         ownTransport: true,
@@ -5024,6 +5085,10 @@ export default class YtFreePlugin extends Plugin {
    */
   youtubeLog(line: string): void {
     this.debug(`youtube player: ${line}`);
+    this.appendPlayerLog(line);
+  }
+
+  private appendPlayerLog(line: string): void {
     const path = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/ytfree`}/youtube-player-log.txt`;
     const adapter = this.app.vault.adapter;
     this.youtubeLogWrites = this.youtubeLogWrites
@@ -5058,6 +5123,12 @@ export default class YtFreePlugin extends Plugin {
     if (!this.settings.debugLogs) return;
     if (extra === undefined) console.debug(`YouTube for You [debug]: ${message}`);
     else console.debug(`YouTube for You [debug]: ${message}`, extra);
+    // What happens while the phone is locked can only be read afterwards, and
+    // the phone keeps no console: these go to the file as well.
+    if (BACKGROUND_LOG.test(message)) {
+      const data = extra && typeof extra === "object" ? (extra as Record<string, unknown>) : extra === undefined ? {} : { detail: extra };
+      this.appendPlayerLog(logLine(new Date(), "plugin", message, data));
+    }
   }
 
   /**

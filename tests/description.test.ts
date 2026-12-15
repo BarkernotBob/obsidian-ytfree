@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { escapeDescription, findTimestamps, linkifyTimestamps, noteTimestamps, seekLinkAt } from "../src/description.ts";
+import { escapeDescription, escapeHashtags, findTimestamps, linkifyTimestamps, noteTimestamps, seekLinkAt } from "../src/description.ts";
 
 const ID = "dQw4w9WgXcQ";
 
@@ -104,8 +104,42 @@ test("escapeDescription keeps description text out of the note's heading structu
 });
 
 test("escapeDescription leaves ordinary text, links and lists alone", () => {
-  const plain = "Get a free audio book! http://www.audible.com/Smarter\n- one\n1. two\n#SmarterEveryDay";
+  const plain = "Get a free audio book! http://www.audible.com/Smarter\n- one\n1. two";
   assert.equal(escapeDescription(plain), plain);
+});
+
+// Isaiah, 2026-12-06: nothing in a description becomes a vault tag.
+test("escapeDescription escapes hashtags so they are not vault tags", () => {
+  assert.equal(escapeDescription("#SmarterEveryDay"), "\\#SmarterEveryDay");
+  assert.equal(
+    escapeDescription("Thanks! #shorts #science\n(#ad) \"#café\" #2024/recap, #a-b_c"),
+    "Thanks! \\#shorts \\#science\n(\\#ad) \"\\#café\" \\#2024/recap, \\#a-b_c",
+  );
+});
+
+test("escapeHashtags leaves URL fragments, headings and escaped tags alone", () => {
+  const keep = [
+    "https://example.com/#about",
+    "https://example.com/page.html#top",
+    "https://a.b/?x=1#frag",
+    "mailto:a@b.c#x",
+    "C# and F#",
+    "issue#12",
+    "# not a tag",
+    "## also not",
+    "\\#already",
+    "price # 5",
+  ];
+  for (const line of keep) assert.equal(escapeHashtags(line), line, line);
+});
+
+test("escapeHashtags is idempotent", () => {
+  const once = escapeHashtags("#a #b (#c)");
+  assert.equal(escapeHashtags(once), once);
+});
+
+test("escapeDescription escapes a hashtag that a heading escape already touched once", () => {
+  assert.equal(escapeDescription("# Chapters #tag"), "\\# Chapters \\#tag");
 });
 
 // GitHub #72: Live Preview draws these as links, so they must be exactly what

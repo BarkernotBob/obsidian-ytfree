@@ -535,3 +535,28 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - Source = the latest GitHub release's `manifest.json`, once a day per device, device-local storage.
   **On by default** (Settings → Advanced), disclosed in the README. The plugin never installs
   anything itself (Obsidian policy forbids self-updating).
+### 2026-12-06 (description hashtags, Isaiah)
+
+- Nothing in a video's YouTube description becomes a vault tag. New notes escape `#word` as
+  `\#word`; older notes are fixed by the *Stop description hashtags being tags in all video notes*
+  command, which only touches the description section (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md).
+### 2026-12-06 (alert duplicates and schedule, Isaiah)
+
+- **One device sends alerts**, picked on Alerts > *Send alerts from* (synced; any user, any device).
+  Fixes duplicate alerts from Mac + iPhone both sending.
+- **When to send**: Right away, Every hour, Every 4 hours, Once a day at an hour. A scheduled
+  send checks every channel first, then one alert listing every new video (about 40 lines, then
+  "+N more in the hub"; ntfy caps a body at 4,096 bytes). Scope: docs/V1-SCOPE-ALERT-DIGEST.md.
+### 2026-12-06 (premieres, Isaiah)
+
+- A scheduled premiere shows on its hub card before you open it: badge "Premiere", line
+  "Premieres <day>, <time>" (local time). After it airs the card shows its length and ages from
+  the premiere time. Length is re-asked only after the start time (then hourly while live), inside
+  the existing duration budget. Pre-fix videos stuck with no length get one more ask.
+### 2026-12-06 (background audio on the phone, Isaiah)
+
+- Paused video: the lock-screen card must be **accurate** (shows paused, clock still). Isaiah chose
+  this over headphone resume much later, so no silent loop plays for a paused video.
+- Fullscreen then lock must keep playing (regression of #123).
+- The short stutter on leaving the app happens with no pause event (inside iOS's video pipeline);
+  an audio-only test decides whether the "audio twin" is worth building.
