@@ -4969,8 +4969,9 @@ body.ytfree-immersive-open .ytfree-preview-close {
 
 /*
  * The row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
- * the left, Play in the middle cell, Share and Options on the right (Hub is on
- * the sections line below, 2026-12-14). Seven equal cells, so Play is at the
+ * the left, Back 10 / Play / Forward 10 in the middle, Share and Options on
+ * the right (Hub is on the sections line below; Back and Forward joined the
+ * row, 2026-12-14). Seven equal cells, so Play is at the
  * exact centre whatever is missing (no Collapse on a desktop leaves its cell
  * empty). The real YouTube toggle shares Play's
  * cell and shows only while YouTube's player is up, as the way back.
@@ -5008,12 +5009,26 @@ body.ytfree-immersive-open .ytfree-preview-close {
   grid-column: 4;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-share {
+/* Back 10 and Forward 10 either side of Play (Isaiah, 2026-12-14). */
+.ytfree-own-transport.ytfree-layout-row .ytfree-controls > .ytfree-btn-back,
+.ytfree-own-transport.ytfree-layout-row .ytfree-controls > .ytfree-btn-forward {
+  display: flex;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-back {
+  grid-column: 3;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-forward {
   grid-column: 5;
 }
 
-.ytfree-own-transport .ytfree-controls > .ytfree-btn-panel {
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-share {
   grid-column: 6;
+}
+
+.ytfree-own-transport .ytfree-controls > .ytfree-btn-panel {
+  grid-column: 7;
 }
 
 
@@ -5329,8 +5344,10 @@ body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
-.ytfree-layout-row .ytfree-transport-row {
-  gap: 64px;
+/* Back and Forward live on the row now; the picture's pair is only for the
+   plugin's fullscreen, where the row is gone (2026-12-14). */
+.ytfree-layout-row:not(.is-immersive) .ytfree-transport-row {
+  display: none;
 }
 
 /* The plugin's own fullscreen is the picture alone, as YouTube's is: the row

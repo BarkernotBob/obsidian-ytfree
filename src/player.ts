@@ -1696,10 +1696,10 @@ export class YtFreePlayer {
 
   /**
    * One row under the picture (Isaiah, 2026-12-13): Collapse and the speed on
-   * the left, Play in the middle, Share and Options on the right (Hub moved to
-   * the far right of the sections line below it, 2026-12-14). The
-   * picture keeps only what a tap brings up — Back 10 and Forward 10 at its
-   * centre, Picture-in-Picture in its top-right corner, and the seek row with
+   * the left, Back 10 / Play / Forward 10 in the middle, Share and Options on
+   * the right (Hub moved to the far right of the sections line below it, and
+   * Back/Forward onto the row, 2026-12-14). The picture keeps only what a tap
+   * brings up — Picture-in-Picture in its top-right corner and the seek row with
    * Fullscreen at its end — and the purple progress line while those are down.
    * YouTube's player (the old HD button) is a switch in Options now.
    *
@@ -1719,6 +1719,19 @@ export class YtFreePlayer {
     if (pip) top.appendChild(pip);
     const full = pick("ytfree-btn-fullscreen");
     if (full) seek.appendChild(full);
+    // Back 10 and Forward 10 on the row, either side of Play (Isaiah,
+    // 2026-12-14: "move the forward backwards 10 seconds buttons onto the
+    // controls bar"). The same 10-second arrows the picture used; the picture
+    // keeps its own pair only in the plugin's fullscreen, where the row is gone.
+    for (const [cls, icon] of [
+      ["ytfree-btn-back", BACK10_ICON],
+      ["ytfree-btn-forward", FORWARD10_ICON],
+    ] as const) {
+      const el = pick(cls);
+      if (!(el instanceof HTMLButtonElement)) continue;
+      el.querySelector(".ytfree-btn-badge")?.remove();
+      this.paint(el, cls === "ytfree-btn-back" ? "−10s" : "+10s", icon);
+    }
     // Pressing either is using the controls, so they stay up.
     for (const host of [top, seek]) {
       host.addEventListener("click", () => this.showTransport?.());
