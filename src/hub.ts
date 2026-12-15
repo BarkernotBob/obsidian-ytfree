@@ -26,7 +26,7 @@ import {
   requestUrl,
   setIcon,
 } from "obsidian";
-import { SEARCH_YT_ICON, SHARE_ICON, YT_ICON } from "./icon";
+import { SEARCH_YT_ICON, YT_ICON } from "./icon";
 import type { Channel, HubFilter, HubItem, SubscriptionsState, UnsubscribeUndo, VideoNote } from "./subscriptions";
 import {
   buildWatchLaterNote,
@@ -1682,11 +1682,11 @@ export class HubView extends ItemView {
      */
     private mountPreview: PreviewMount | null = null,
     /**
-     * Opens the share menu against a control in the Preview sheet. The hub
-     * knows what to share; the plugin knows what "share" means on this
-     * platform — a clipboard, or the phone's own sheet.
+     * Unused since 2026-12-15: the Preview sheet's Share button became Close,
+     * and Share is on the preview player's own row. Kept so the arguments
+     * after it stay in place.
      */
-    private shareMenu: ShareMenu | null = null,
+    _shareMenu: ShareMenu | null = null,
     /**
      * Which videos you are part-way through, and when you last watched each.
      * Null — no plugin behind this view — and the In progress list is empty.
@@ -4143,7 +4143,6 @@ export class HubView extends ItemView {
         fetchTranscriptCues(videoId, this.settings().transcriptLanguage).then((cues) =>
           groupCues(cues, this.settings().transcriptIntervalSeconds),
         ),
-      share: this.shareMenu,
       // The way from a video to everything else its channel has made — the
       // question that follows a good video (045). Not offered from inside the
       // channel it would open: that is where you already are.
@@ -4202,8 +4201,6 @@ interface PreviewSpec {
    * not on expand — see `mountTranscript`.
    */
   fetchTranscript: (() => Promise<Paragraph[]>) | null;
-  /** Opens the share menu. Null — no plugin behind the view — and no Share is drawn. */
-  share: ShareMenu | null;
   /** Opens the video's channel screen. Null and the channel name is plain text. */
   openChannel: (() => void) | null;
   /** Hub, between the Description and Transcript tabs. The sheet closes first. */
@@ -4392,29 +4389,19 @@ export class PreviewModal extends Modal {
       });
     }
 
-    // Last, and outside the slot loop: Share does nothing to the video, so it
-    // has no busy state, no done state and nothing to repaint. It is drawn as
-    // the same kind of button because it sits in the same row and a control
-    // that looks different for no reason reads as a control that does
-    // something different in kind.
-    const share = this.spec.share;
-    if (share) {
-      const button = actions.createEl("button", {
-        cls: "ytfree-card-act",
-        attr: { type: "button" },
-      });
-      const idle = button.createSpan({ cls: "ytfree-card-state ytfree-card-idle" });
-      setIcon(idle.createSpan({ cls: "ytfree-card-icon" }), SHARE_ICON);
-      idle.createSpan({ cls: "ytfree-card-label", text: "Share" });
-      button.setAttribute("aria-label", "Share");
-      button.setAttribute("title", "Share this video");
-      button.addEventListener("click", () => {
-        // Where the preview has got to, not zero: someone who presses Share
-        // forty seconds in is as likely to mean "this bit" as "this video",
-        // and the menu is where that is decided.
-        share(button, this.spec.videoId, this.player?.currentTime() ?? 0);
-      });
-    }
+    // Last, and outside the slot loop: Close, where Share used to be
+    // (Isaiah, 2026-12-15: the corner X covered Picture-in-Picture, and Share
+    // is already on the player's own row). It does nothing to the video, so it
+    // has no busy or done state; it is drawn as the same kind of button because
+    // it sits in the same row.
+    const close = actions.createEl("button", {
+      cls: "ytfree-card-act ytfree-preview-close-act",
+      attr: { type: "button", "aria-label": "Close", title: "Close the preview" },
+    });
+    const closeIdle = close.createSpan({ cls: "ytfree-card-state ytfree-card-idle" });
+    setIcon(closeIdle.createSpan({ cls: "ytfree-card-icon" }), "x");
+    closeIdle.createSpan({ cls: "ytfree-card-label", text: "Close" });
+    close.addEventListener("click", () => this.close());
 
     repaint();
   }
@@ -4430,7 +4417,6 @@ export class PreviewModal extends Modal {
   private mountPlayer(contentEl: HTMLElement): void {
     if (!this.spec.mount) return;
     const stage = contentEl.createDiv({ cls: "ytfree-preview-player" });
-    this.mountClose(stage);
     void this.spec
       .mount(stage, this.spec.videoId, {
         title: this.spec.title,
@@ -4453,31 +4439,8 @@ export class PreviewModal extends Modal {
         console.error("YouTube for You: preview player could not be built.", err);
         stage.setText("This video could not be played here.");
         stage.addClass("ytfree-preview-player-failed");
-        // `setText` took the close button with everything else.
-        this.mountClose(stage);
       },
     );
-  }
-
-  /**
-   * The phone's close button, on the picture's top-right corner (GitHub #8).
-   *
-   * Obsidian's own close button is not ours to place. Its class changed
-   * between releases — `modal-close-button` in 1.10, `modal-header-button` by
-   * 1.14 — and it is positioned against the modal's top edge, which on a
-   * full-screen sheet is the status bar. Three builds styled the old class and
-   * moved nothing on a phone running the new one. So on a phone the sheet draws
-   * its own, inside the player box, and hides Obsidian's: a button that is a
-   * child of the picture cannot end up anywhere but on it.
-   */
-  private mountClose(stage: HTMLElement): void {
-    if (!Platform.isPhone) return;
-    const button = stage.createEl("button", {
-      cls: "ytfree-preview-close",
-      attr: { type: "button", "aria-label": "Close", title: "Close" },
-    });
-    setIcon(button, "x");
-    button.addEventListener("click", () => this.close());
   }
 
   /**

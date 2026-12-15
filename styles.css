@@ -3739,7 +3739,7 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
    * The top inset, which is where the picture starts. An earlier build put a
    * 59pt floor under it on the theory that Obsidian under-reported the inset;
    * the close button in the status bar was really Obsidian's own button under
-   * a class name this file never matched (see `.ytfree-preview-close`), so
+   * a class name this file never matched, so
    * the floor only pushed the picture down on phones with a shorter status bar.
    */
   --ytfree-sheet-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
@@ -3759,8 +3759,8 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
 }
 
 /*
- * The picture sits as high as the safe area allows, with the close button on
- * its top-right corner (Isaiah's second and third phone tests).
+ * The picture sits as high as the safe area allows (Isaiah's second and third
+ * phone tests).
  *
  * Obsidian 1.10+ gives a modal a header row (title and close) above its
  * content. The Preview has no title, so on a phone that row was only a band of
@@ -3770,8 +3770,9 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
  * it has had: `modal-close-button` up to 1.10, `modal-header-button` by 1.14.
  * Every earlier attempt styled the first name, so on Isaiah's phone the button
  * stayed where Obsidian puts it — 12px below the top of the modal, which on a
- * full-screen sheet is the status bar. The sheet draws its own instead, inside
- * the player box: `.ytfree-preview-close`, below.
+ * full-screen sheet is the status bar. The sheet's way out is the Close button
+ * at the end of its action row (2026-12-15; a corner X over the picture covered
+ * Picture-in-Picture).
  */
 .is-phone .ytfree-preview-modal .modal-header {
   position: static;
@@ -3785,49 +3786,6 @@ body:not(.is-mobile) .ytfree-preview-wrapper {
 .is-phone .ytfree-preview-modal .modal-title,
 .is-phone .ytfree-preview-modal > .modal-close-button,
 .is-phone .ytfree-preview-modal > .modal-header-button {
-  display: none;
-}
-
-/* A child of the player box, which is `position: sticky`, so this is placed
-   against the picture. Element and modal in the selector to outrank
-   Obsidian's `button:not(.clickable-icon)`, which would paint it a light pill. */
-.ytfree-preview-modal button.ytfree-preview-close,
-.ytfree-preview-modal button.ytfree-preview-close:hover,
-.ytfree-preview-modal button.ytfree-preview-close:active {
-  position: absolute;
-  top: var(--size-4-2);
-  right: var(--size-4-2);
-  /* Above the picture, below the settings pop-out (20) that can open over it. */
-  z-index: 5;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* It is on a picture, which can be any colour, so it carries its own disc. */
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  --icon-color: #fff;
-  --icon-size: 20px;
-  box-shadow: none;
-}
-
-/*
- * Collapsed, the picture is gone and the control bar is the top of the player,
- * with buttons at both ends. The close button gets a row of its own above it
- * rather than landing on one of them.
- */
-/* `.modal` for weight: the `:has()` this replaced (0.2.2, store scan) counted
-   its argument, and the phone's player rules are that specific. */
-.modal.ytfree-preview-modal .ytfree-preview-player.has-collapsed-wrapper {
-  padding-top: 44px;
-}
-
-/* In the in-app fullscreen the picture is the whole screen and has its own way out. */
-body.ytfree-immersive-open .ytfree-preview-close {
   display: none;
 }
 
