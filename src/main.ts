@@ -2240,7 +2240,7 @@ export default class YtFreePlugin extends Plugin {
 
       // The document arrives after the view does. An empty editor here means
       // "not loaded yet", not "empty note" — the note has frontmatter at least.
-      let content = "";
+      let content: string;
       try {
         content = view.editor?.getValue() ?? "";
       } catch {
@@ -2286,7 +2286,7 @@ export default class YtFreePlugin extends Plugin {
     const settle = (): boolean => {
       if (view.file?.path !== path || this.settled.get(view) !== path) return true;
       if (this.writingAskedAt >= openedAt) return true;
-      let content = "";
+      let content: string;
       try {
         content = view.editor?.getValue() ?? "";
       } catch {
@@ -2383,7 +2383,7 @@ export default class YtFreePlugin extends Plugin {
       const view = this.viewForPath(path);
       if (!view) return;
 
-      let content = "";
+      let content: string;
       try {
         content = view.editor?.getValue() ?? "";
       } catch {
@@ -2418,7 +2418,7 @@ export default class YtFreePlugin extends Plugin {
     const view = this.viewForPath(file.path);
     if (!view) return;
 
-    let content = "";
+    let content: string;
     try {
       content = view.editor?.getValue() ?? "";
     } catch {
@@ -2687,7 +2687,7 @@ export default class YtFreePlugin extends Plugin {
     // The answer Play already has, when there is one (desktop); else one call.
     const kept = this.ytInfo.peek(videoId);
     const info = kept ? await kept.catch(() => null) : null;
-    let heatmap: VideoInfo["heatmap"] = [];
+    let heatmap: VideoInfo["heatmap"];
     let answered = true;
     if (info) heatmap = info.heatmap ?? [];
     else {
