@@ -26,7 +26,7 @@ import {
   requestUrl,
   setIcon,
 } from "obsidian";
-import { SEARCH_YT_ICON, SHARE_ICON, YT_ICON } from "./icon";
+import { SEARCH_YT_ICON, YT_ICON } from "./icon";
 import type { Channel, HubFilter, HubItem, SubscriptionsState, UnsubscribeUndo, VideoNote } from "./subscriptions";
 import {
   buildWatchLaterNote,
@@ -1496,6 +1496,9 @@ const FILTER_LABELS: ReadonlyArray<readonly [HubFilter, string]> = [
   ["all", "Everything"],
 ];
 
+/** The lists that are pills on a phone; the rest are under More (Isaiah, 2026-12-15). */
+const PHONE_PILLS: readonly HubFilter[] = ["new", "kept", "all"];
+
 /**
  * What each list contains, said in a sentence rather than implied by a word.
  *
@@ -1652,14 +1655,13 @@ export class HubView extends ItemView {
 
   /**
    * A phone gets a different menu, not a narrower one. See docs/MOBILE-UX.md:
-   * the filters and the channel list collapse behind a single disclosure whose
-   * label is the current selection, and any selection closes it again.
+   * the filter box and the channel list sit behind the Filter button, and any
+   * selection closes it again.
    */
   private readonly phone = Platform.isPhone;
   private menuEl: HTMLElement | null = null;
   private scrimEl: HTMLElement | null = null;
   private menuButtonEl: HTMLElement | null = null;
-  private menuLabelEl: HTMLElement | null = null;
   private menuOpen = false;
   /** Phone hub: whether the top block is folded away (see `fold.ts`). */
   private foldTracker: FoldTracker | null = null;
@@ -1682,11 +1684,11 @@ export class HubView extends ItemView {
      */
     private mountPreview: PreviewMount | null = null,
     /**
-     * Opens the share menu against a control in the Preview sheet. The hub
-     * knows what to share; the plugin knows what "share" means on this
-     * platform — a clipboard, or the phone's own sheet.
+     * Unused since 2026-12-15: the Preview sheet's Share button became Close,
+     * and Share is on the preview player's own row. Kept so the arguments
+     * after it stay in place.
      */
-    private shareMenu: ShareMenu | null = null,
+    _shareMenu: ShareMenu | null = null,
     /**
      * Which videos you are part-way through, and when you last watched each.
      * Null — no plugin behind this view — and the In progress list is empty.
@@ -1802,7 +1804,6 @@ export class HubView extends ItemView {
     this.menuEl = null;
     this.scrimEl = null;
     this.menuButtonEl = null;
-    this.menuLabelEl = null;
     this.menuOpen = false;
     this.foldTracker = null;
     this.foldObserver?.disconnect();
@@ -1818,32 +1819,34 @@ export class HubView extends ItemView {
   // ------------------------------------------------------------ the hub screen
 
   private buildHub(root: HTMLElement): void {
-    const header = root.createDiv({ cls: "ytfree-hub-header" });
+    // Phone (Isaiah, 2026-12-15): the three buttons are the header, spread
+    // across it, and the header folds away with the pills when you scroll —
+    // one block, not a fixed row with a block sliding under it. So on a phone
+    // it is built inside the fold, further down.
+    const phoneBody = this.phone ? root.createDiv({ cls: "ytfree-hub-body" }) : null;
+    const phoneFold = phoneBody ? phoneBody.createDiv({ cls: "ytfree-hub-fold" }) : null;
+    const header = (phoneFold ?? root).createDiv({ cls: "ytfree-hub-header" });
 
-    // Phone: the header carries the channel disclosure, and the six filters
-    // are a wrapping row of pills under the search box (Cinema, 2026-11-26),
-    // one tap away instead of inside the menu.
-    if (this.phone) this.buildDisclosure(header);
-    else this.buildFilters(header);
+    // Desktop: the filter chips beside the buttons. Phone: they are pills in the
+    // fold, under the buttons.
+    if (!this.phone) this.buildFilters(header);
 
     const actions = header.createDiv({ cls: "ytfree-hub-actions" });
 
-    // Phone: the filter box is out of the way until asked for (Isaiah,
-    // 2026-11-27: the top of the hub was too tall). A query already typed
-    // keeps it open.
+    // Phone: Filter opens the menu — the filter box and every channel — over
+    // the list (Isaiah, 2026-12-15: "hide all channels behind the filter
+    // button"). Lit while a query or a channel narrows the list.
     if (this.phone) {
       const filterBtn = actions.createEl("button", {
         cls: "ytfree-hub-icon-button ytfree-hub-filter-toggle",
-        attr: { type: "button", "aria-label": "Filter these videos", title: "Filter these videos" },
+        attr: { type: "button", "aria-expanded": "false" },
       });
       setIcon(filterBtn, "list-filter");
-      root.toggleClass("ytfree-hub-filtering", this.itemQuery.length > 0);
       filterBtn.addEventListener("click", () => {
-        const open = !root.hasClass("ytfree-hub-filtering");
-        root.toggleClass("ytfree-hub-filtering", open);
         this.unfold();
-        if (open) root.querySelector<HTMLInputElement>(".ytfree-hub-search input")?.focus();
+        this.setMenuOpen(!this.menuOpen);
       });
+      this.menuButtonEl = filterBtn;
     }
 
     // The way to YouTube — a button with the words on it, not a bare glyph.
@@ -1879,18 +1882,17 @@ export class HubView extends ItemView {
     });
 
     this.updateEl = root.createDiv({ cls: "ytfree-hub-update" });
+    // Phone: above the list, and outside the block that folds away.
+    if (phoneBody) root.insertBefore(this.updateEl, phoneBody);
     this.renderUpdateNotice();
 
-    if (this.phone) {
-      // Phone: the filter box, the pills and the count float over the top of
-      // the list and slide away as you scroll down — see `fold.ts` for why they
-      // float rather than sit above it.
-      const body = root.createDiv({ cls: "ytfree-hub-body" });
-      const fold = body.createDiv({ cls: "ytfree-hub-fold" });
-      this.buildItemFilter(fold);
-      this.buildFilters(fold.createDiv({ cls: "ytfree-hub-pills" }));
-      this.statusEl = fold.createDiv({ cls: "ytfree-hub-status" });
-      this.buildPhoneBody(body, fold);
+    if (phoneBody && phoneFold) {
+      // Phone: the buttons, the pills and the count float over the top of the
+      // list and slide away together as you scroll down — see `fold.ts` for why
+      // they float rather than sit above it.
+      this.buildFilters(phoneFold.createDiv({ cls: "ytfree-hub-pills" }));
+      this.statusEl = phoneFold.createDiv({ cls: "ytfree-hub-status" });
+      this.buildPhoneBody(phoneBody, phoneFold, header);
       return;
     }
 
@@ -1958,6 +1960,7 @@ export class HubView extends ItemView {
       this.itemQuery = input.value;
       this.renderList();
       this.renderStatus();
+      this.renderMenuLabel();
     };
     input.addEventListener("input", apply);
     input.addEventListener("keydown", (evt) => {
@@ -1984,26 +1987,70 @@ export class HubView extends ItemView {
    */
   private buildFilters(host: HTMLElement): void {
     const filters = host.createDiv({ cls: "ytfree-hub-filters" });
+    const pick = (value: HubFilter): void => {
+      this.filter = value;
+      paint();
+      this.renderList();
+      this.renderStatus();
+      this.renderMenuLabel();
+      // A choice made is a menu finished with — that is the space it was
+      // borrowing, handed straight back to the list.
+      this.setMenuOpen(false);
+    };
+
+    // Phone (Isaiah, 2026-12-15): Inbox, Saved and Everything as pills, and
+    // History, In progress and Hidden behind More. More says which of them is
+    // showing while one is.
+    const onPills = this.phone ? PHONE_PILLS : FILTER_LABELS.map(([value]) => value);
+    const pills = new Map<HubFilter, HTMLElement>();
     for (const [value, label] of FILTER_LABELS) {
+      if (!onPills.includes(value)) continue;
       const button = filters.createEl("button", {
         text: label,
         cls: "ytfree-hub-filter",
-        attr: { title: FILTER_RULES[value] },
+        attr: { type: "button", title: FILTER_RULES[value] },
       });
-      button.toggleClass("is-active", this.filter === value);
-      button.addEventListener("click", () => {
-        this.filter = value;
-        for (const el of Array.from(filters.children)) {
-          el.toggleClass("is-active", el === button);
+      button.addEventListener("click", () => pick(value));
+      pills.set(value, button);
+    }
+
+    const behindMore = FILTER_LABELS.filter(([value]) => !onPills.includes(value));
+    let more: HTMLElement | null = null;
+    let moreLabel: HTMLElement | null = null;
+    if (behindMore.length) {
+      more = filters.createEl("button", {
+        cls: "ytfree-hub-filter ytfree-hub-filter-more",
+        attr: { type: "button", "aria-haspopup": "menu" },
+      });
+      moreLabel = more.createSpan({ cls: "ytfree-hub-filter-more-label" });
+      setIcon(more.createSpan({ cls: "ytfree-hub-filter-more-chevron" }), "chevron-down");
+      const anchor = more;
+      more.addEventListener("click", (evt) => {
+        const menu = new Menu();
+        for (const [value, label] of behindMore) {
+          menu.addItem((item) =>
+            item
+              .setTitle(label)
+              .setChecked(this.filter === value)
+              .onClick(() => pick(value)),
+          );
         }
-        this.renderList();
-        this.renderStatus();
-        this.renderMenuLabel();
-        // A choice made is a menu finished with — that is the space it was
-        // borrowing, handed straight back to the list.
-        this.setMenuOpen(false);
+        const rect = anchor.getBoundingClientRect();
+        if (rect.width || rect.height) menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 });
+        else menu.showAtMouseEvent(evt);
       });
     }
+
+    const paint = (): void => {
+      for (const [value, button] of pills) button.toggleClass("is-active", this.filter === value);
+      if (more && moreLabel) {
+        const shown = behindMore.find(([value]) => value === this.filter);
+        more.toggleClass("is-active", Boolean(shown));
+        moreLabel.setText(shown ? shown[1] : "More");
+        more.setAttribute("title", shown ? FILTER_RULES[shown[0]] : "History, In progress and Hidden");
+      }
+    };
+    paint();
   }
 
   // --------------------------------------------------------- the browse screen
@@ -2596,30 +2643,15 @@ export class HubView extends ItemView {
   }
 
   /**
-   * The phone's single menu control. Its label is the current selection, so the
-   * closed state still says what you are looking at and the menu itself can
-   * stay out of the way.
-   */
-  private buildDisclosure(header: HTMLElement): void {
-    const button = header.createEl("button", {
-      cls: "ytfree-hub-select",
-      attr: { type: "button", "aria-expanded": "false" },
-    });
-    this.menuLabelEl = button.createSpan({ cls: "ytfree-hub-select-label" });
-    const chevron = button.createSpan({ cls: "ytfree-hub-select-chevron" });
-    setIcon(chevron, "chevron-down");
-    button.addEventListener("click", () => this.setMenuOpen(!this.menuOpen));
-    this.menuButtonEl = button;
-  }
-
-  /**
    * List first, menu over the top of it.
    *
    * The menu is absolutely positioned and toggled with `visibility`, so opening
    * or closing it cannot resize the list or move a single card. Its height is
    * fixed whichever section you are reading, so it cannot resize itself either.
    */
-  private buildPhoneBody(body: HTMLElement, fold: HTMLElement): void {
+  private buildPhoneBody(body: HTMLElement, fold: HTMLElement, header: HTMLElement): void {
+    // After the fold in the DOM, so the fold (z-index 1, absolutely placed)
+    // still paints over the list's top.
     this.listEl = body.createDiv({ cls: "ytfree-hub-list" });
 
     // Scrolling down the list folds the filter box, the pills and the count
@@ -2635,6 +2667,8 @@ export class HubView extends ItemView {
     // under it rather than behind it. Measured, because the block is one row
     // or three depending on the filter box and how the pills wrap.
     const measure = (): void => {
+      // The menu opens under the buttons, so they stay there to close it with.
+      body.style.setProperty("--ytfree-hub-head-height", `${Math.ceil(header.getBoundingClientRect().height)}px`);
       const h = Math.ceil(fold.getBoundingClientRect().height);
       if (h === foldHeight) return;
       foldHeight = h;
@@ -2649,8 +2683,8 @@ export class HubView extends ItemView {
     list.addEventListener(
       "scroll",
       () => {
-        // Typing in the filter box keeps it in view.
-        if (fold.contains(activeDocument.activeElement)) {
+        // While the menu is open the block stays where it is.
+        if (this.menuOpen || fold.contains(activeDocument.activeElement)) {
           tracker.reset(list.scrollTop);
         } else {
           tracker.update({
@@ -2668,7 +2702,9 @@ export class HubView extends ItemView {
     this.scrimEl = body.createDiv({ cls: "ytfree-hub-scrim" });
     this.scrimEl.addEventListener("click", () => this.setMenuOpen(false));
 
+    // Filter's menu: the box that narrows the list, then the channels.
     this.menuEl = body.createDiv({ cls: "ytfree-hub-menu" });
+    this.buildItemFilter(this.menuEl);
     this.channelsEl = this.menuEl.createDiv({ cls: "ytfree-hub-channels" });
   }
 
@@ -2680,7 +2716,7 @@ export class HubView extends ItemView {
     this.menuButtonEl?.toggleClass("is-open", open);
     this.menuButtonEl?.setAttribute("aria-expanded", String(open));
     // Reopening starts at the top rather than wherever the channel list was
-    // left, which is what makes the filter chips reachable every time.
+    // left, which is what makes the filter box reachable every time.
     if (open) this.menuEl.scrollTop = 0;
   }
 
@@ -2690,13 +2726,20 @@ export class HubView extends ItemView {
     this.foldTracker?.reset(this.listEl?.scrollTop ?? 0);
   }
 
-  /** What the collapsed menu says: the channel. The filter is its own pill row. */
+  /**
+   * The phone's Filter button: lit while a query or a channel narrows the
+   * list, and its label says which channel.
+   */
   private renderMenuLabel(): void {
-    if (!this.menuLabelEl) return;
+    const button = this.menuButtonEl;
+    if (!button) return;
     const channel = this.channelFilter
       ? (this.store.state.channels.find((c) => c.id === this.channelFilter)?.title ?? "Channel")
-      : "All channels";
-    this.menuLabelEl.setText(channel);
+      : null;
+    button.toggleClass("is-set", Boolean(channel) || this.itemQuery.trim().length > 0);
+    const label = channel ? `Filter and channels — showing ${channel}` : "Filter and channels";
+    button.setAttribute("aria-label", label);
+    button.setAttribute("title", label);
   }
 
   renderAll(): void {
@@ -4143,7 +4186,6 @@ export class HubView extends ItemView {
         fetchTranscriptCues(videoId, this.settings().transcriptLanguage).then((cues) =>
           groupCues(cues, this.settings().transcriptIntervalSeconds),
         ),
-      share: this.shareMenu,
       // The way from a video to everything else its channel has made — the
       // question that follows a good video (045). Not offered from inside the
       // channel it would open: that is where you already are.
@@ -4202,8 +4244,6 @@ interface PreviewSpec {
    * not on expand — see `mountTranscript`.
    */
   fetchTranscript: (() => Promise<Paragraph[]>) | null;
-  /** Opens the share menu. Null — no plugin behind the view — and no Share is drawn. */
-  share: ShareMenu | null;
   /** Opens the video's channel screen. Null and the channel name is plain text. */
   openChannel: (() => void) | null;
   /** Hub, between the Description and Transcript tabs. The sheet closes first. */
@@ -4392,29 +4432,19 @@ export class PreviewModal extends Modal {
       });
     }
 
-    // Last, and outside the slot loop: Share does nothing to the video, so it
-    // has no busy state, no done state and nothing to repaint. It is drawn as
-    // the same kind of button because it sits in the same row and a control
-    // that looks different for no reason reads as a control that does
-    // something different in kind.
-    const share = this.spec.share;
-    if (share) {
-      const button = actions.createEl("button", {
-        cls: "ytfree-card-act",
-        attr: { type: "button" },
-      });
-      const idle = button.createSpan({ cls: "ytfree-card-state ytfree-card-idle" });
-      setIcon(idle.createSpan({ cls: "ytfree-card-icon" }), SHARE_ICON);
-      idle.createSpan({ cls: "ytfree-card-label", text: "Share" });
-      button.setAttribute("aria-label", "Share");
-      button.setAttribute("title", "Share this video");
-      button.addEventListener("click", () => {
-        // Where the preview has got to, not zero: someone who presses Share
-        // forty seconds in is as likely to mean "this bit" as "this video",
-        // and the menu is where that is decided.
-        share(button, this.spec.videoId, this.player?.currentTime() ?? 0);
-      });
-    }
+    // Last, and outside the slot loop: Close, where Share used to be
+    // (Isaiah, 2026-12-15: the corner X covered Picture-in-Picture, and Share
+    // is already on the player's own row). It does nothing to the video, so it
+    // has no busy or done state; it is drawn as the same kind of button because
+    // it sits in the same row.
+    const close = actions.createEl("button", {
+      cls: "ytfree-card-act ytfree-preview-close-act",
+      attr: { type: "button", "aria-label": "Close", title: "Close the preview" },
+    });
+    const closeIdle = close.createSpan({ cls: "ytfree-card-state ytfree-card-idle" });
+    setIcon(closeIdle.createSpan({ cls: "ytfree-card-icon" }), "x");
+    closeIdle.createSpan({ cls: "ytfree-card-label", text: "Close" });
+    close.addEventListener("click", () => this.close());
 
     repaint();
   }
@@ -4430,7 +4460,6 @@ export class PreviewModal extends Modal {
   private mountPlayer(contentEl: HTMLElement): void {
     if (!this.spec.mount) return;
     const stage = contentEl.createDiv({ cls: "ytfree-preview-player" });
-    this.mountClose(stage);
     void this.spec
       .mount(stage, this.spec.videoId, {
         title: this.spec.title,
@@ -4453,31 +4482,8 @@ export class PreviewModal extends Modal {
         console.error("YouTube for You: preview player could not be built.", err);
         stage.setText("This video could not be played here.");
         stage.addClass("ytfree-preview-player-failed");
-        // `setText` took the close button with everything else.
-        this.mountClose(stage);
       },
     );
-  }
-
-  /**
-   * The phone's close button, on the picture's top-right corner (GitHub #8).
-   *
-   * Obsidian's own close button is not ours to place. Its class changed
-   * between releases — `modal-close-button` in 1.10, `modal-header-button` by
-   * 1.14 — and it is positioned against the modal's top edge, which on a
-   * full-screen sheet is the status bar. Three builds styled the old class and
-   * moved nothing on a phone running the new one. So on a phone the sheet draws
-   * its own, inside the player box, and hides Obsidian's: a button that is a
-   * child of the picture cannot end up anywhere but on it.
-   */
-  private mountClose(stage: HTMLElement): void {
-    if (!Platform.isPhone) return;
-    const button = stage.createEl("button", {
-      cls: "ytfree-preview-close",
-      attr: { type: "button", "aria-label": "Close", title: "Close" },
-    });
-    setIcon(button, "x");
-    button.addEventListener("click", () => this.close());
   }
 
   /**

@@ -27,6 +27,7 @@ import {
 import { findTimestamps, seekLinkAt, seekModeFromHref } from "./description";
 import { liveTimestampAt, liveTimestamps } from "./live-timestamps.ts";
 import { detailsCard } from "./details-card.ts";
+import { onFirstTap } from "./first-tap.ts";
 import {
   HANDOFF_ACTION,
   HANDOFF_VIEWS,
@@ -1828,13 +1829,15 @@ export default class YtFreePlugin extends Plugin {
       return asked;
     };
 
-    open.addEventListener("click", (evt) => {
-      evt.preventDefault();
+    // First tap, not second: on a phone the card is inside the editor, and a
+    // plain click listener lost its tap to the keyboard (see first-tap.ts).
+    onFirstTap(open, () => {
+      this.leaveEditor();
       const channel = current();
       void this.openVideoChannel(videoId, channel.id ? channel : undefined);
     });
-    subscribe.addEventListener("click", (evt) => {
-      evt.preventDefault();
+    onFirstTap(subscribe, () => {
+      this.leaveEditor();
       void resolve().then((channel) => {
         if (!channel) return;
         if (this.subscriptions.isSubscribed(channel.id)) {
@@ -5040,6 +5043,17 @@ export default class YtFreePlugin extends Plugin {
     for (const entry of this.players.values()) {
       if (entry.collapsed === "keyboard") this.setCollapsed(entry, null);
     }
+  }
+
+  /**
+   * A button outside the player, pressed while typing: put the keyboard away
+   * and bring the video back, as a press on the player's own buttons does.
+   */
+  private leaveEditor(): void {
+    const active = activeDocument.activeElement;
+    if (!(active instanceof HTMLElement) || !active.closest(".markdown-source-view")) return;
+    active.blur();
+    this.releaseKeyboardCollapse();
   }
 
   /**

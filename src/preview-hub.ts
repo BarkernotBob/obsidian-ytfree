@@ -5,15 +5,16 @@
  * picture, so Hub goes there, between the two tabs. It is a plain button, not a
  * tab: it opens nothing in the sheet, it leaves for the hub.
  *
- * Plain DOM so it can be tested without Obsidian.
+ * Built with Obsidian's `createEl` (the store scan warns on `createElement`);
+ * the test stubs it.
  */
 export function addPreviewHubTab(tabs: HTMLElement, onHub: () => void): HTMLButtonElement {
-  const button = tabs.ownerDocument.createElement("button");
-  button.type = "button";
-  button.className = "ytfree-preview-hub";
-  button.title = "Back to the hub";
-  button.setAttribute("aria-label", "Back to the hub");
-  button.textContent = "Hub";
+  const button = tabs.createEl("button", {
+    cls: "ytfree-preview-hub",
+    text: "Hub",
+    title: "Back to the hub",
+    attr: { type: "button", "aria-label": "Back to the hub" },
+  });
   button.addEventListener("click", (e) => {
     e.preventDefault();
     onHub();
