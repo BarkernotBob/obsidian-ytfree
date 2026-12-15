@@ -15,6 +15,18 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. **One control row under the video** (2026-12-13, docs/V1-SCOPE-ROW-LAYOUT.md): replaces the
+   2026-12-06 top-row layout. Row: Collapse, speed | Back 10, Play, Forward 10 | Share, Options
+   (10s buttons joined the row 2026-12-14); Hub at the far right of the sections strip (Preview:
+   between Description and Transcript tabs, 2026-12-14); no progress slider when collapsed; tap
+   overlay has PiP, seek + Fullscreen (Back/Forward only in the plugin's fullscreen); HD is a switch in Options; details card in the open
+   description; note title hidden; opens below Properties. Not rendered in a browser yet (cloud has
+   none): `node scripts/row-layout-harness.mjs` on the Mac, then Isaiah's phone test.
+0. Phone 360p link from VISIONOS first (2026-12-11, branch `claude/project-thread-1rl0lv`):
+   ANDROID stopped offering a usable itag 18 ("YouTube offered no single-file format"), so most
+   phone videos ended in YouTube's player. Untested on a device; needs one phone check.
+0. #150 start blip (branch `claude/project-thread-u7q4md`): first Play waits up to 5 s for HD, hls.js
+   starts at the resume position. Needs Isaiah's phone test (docs/V1-SCOPE-START-ONCE.md).
 1. 0.2.2 is out and the store scan shows 0 warnings (Caution label gone). Remaining scan
    "Recommendations": `display`/`setDynamicTooltip`/`setWarning` (kept for Obsidian < 1.13,
    Isaiah's choice), `virtual-loader` `timeout`, and the Vault enumeration / Clipboard /
@@ -27,9 +39,25 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 4. Alerts tap-through (2026-12-04): ntfy `Click` header opens the video in the plugin
    (`obsidian://ytfree?url=…`) or the hub for several; addendum in docs/V1-SCOPE-NOTIFICATIONS.md.
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
-5. Premieres (2026-12-06, docs/V1-SCOPE-PREMIERES.md): hub cards say "Premieres <day>, <time>"
-   and get their length after airing (no more permanent `null`). Needs Isaiah's on-device check.
-6. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133).
+4b. Description hashtags no longer become vault tags (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md, PR #159):
+   new notes escape `#word`; one-off command fixes older notes. Needs Isaiah's iPhone check.
+4d. Premieres (2026-12-06, docs/V1-SCOPE-PREMIERES.md, PR #157): hub cards say "Premieres <day>,
+   <time>" and get their length after airing. Needs Isaiah's on-device check.
+5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
+   `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
+   (2026-11-27) and the row under the video (2026-12-13, replaced the 12-06 top row); that is the only layout now, the
+   spike switches are gone. Gestures: double-tap ±10s, hold 2×, swipe up full screen, swipe down PiP.
+   Desktop hub one column vs grid: Isaiah undecided (one column is what's built).
+   Phone hub fold (2026-12-02): the top block floats and slides; rules in `src/fold.ts`.
+5a. Preview sideways on a phone (docs/V1-SCOPE-PREVIEW-LANDSCAPE.md): player left at full height,
+   the rest on the right. Harness: `node scripts/preview-landscape-harness.mjs`.
+6. In-plugin feedback / bug reports (docs/V1-SCOPE-FEEDBACK.md, PR #145): Isaiah said go
+   2026-12-06; also in the player's HD menu. Nightly routine must skip `user-report` issues.
+6a. #160 (nightly): Web Clipper template escapes description hashtags (`\#shorts`), as #159.
+   Isaiah re-imports the template and clips one video to confirm.
+6b. Update-available notice in the hub (docs/V1-SCOPE-UPDATE-NOTICE.md, PR #156): merged
+   2026-12-14; needs Isaiah's on-device check that Update opens Obsidian's plugin page on iPhone and
+   Mac. It can only be seen for real once a release newer than the installed one exists.
 7. Then post-MVP backlog (label `post-mvp`): #125 manage-filter ×, #87 Batch 3, #86 Windows/Linux
    test, #118/#119 channel lists. Dependabot PRs #101/#113 after release.
 
@@ -68,3 +96,7 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 - hls.js gets `startPosition` = the resume point (#150), reset to -1 after the first fragment
   buffers. Without it the mid-play 360p→HD swap fetched the opening fragment first (longer
   pause) and, where a browser drops a pre-metadata seek, restarted near 0:00.
+- `npm run build` fails on a broken styles.css (unclosed `{`, stray `}`, merge markers;
+  `scripts/check-css.mjs`). The vault build merges several branches that each append to the end
+  of styles.css; an interleaving merge once left 3 `{` open and the phone dropped every rule
+  after them (2026-12-06). Rebuild the file from each branch's own copy, never by hand-merging.

@@ -9,6 +9,13 @@
 export const HD_WAIT_MS = 15_000;
 
 /**
+ * How long the first Play waits for HD before starting 360p (#150). Short,
+ * because the reader pressed Play and is watching nothing meanwhile; HD that
+ * misses it still arrives, by the swap it replaced.
+ */
+export const HD_PLAY_WAIT_MS = 5_000;
+
+/**
  * Where HD has got to for one player.
  *
  * - `off`: HD was not asked for (the setting is off, 360p was picked for this
