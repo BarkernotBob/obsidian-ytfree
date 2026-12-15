@@ -341,7 +341,7 @@ async function deepCheck(rung: Rung, fetchRange: FetchRange, ua?: string): Promi
     await fetchRange(rung.track.url, s.offset, s.offset + Math.min(s.length, DEEP_CHECK_BYTES) - 1, ua);
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
-    throw new Error(`serves only the opening (${why})`);
+    throw new Error(`serves only the opening (${why})`, { cause: err });
   }
 }
 
