@@ -28,6 +28,9 @@ const isObsidianDts = (f) => f.fileName.split(/[\\/]/).join(sep).endsWith(`${sep
 function sinceOf(symbol) {
   if (!symbol) return undefined;
   if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  // Types (interfaces, type aliases) are erased at build time: only values
+  // can be missing on an older app.
+  if (!(symbol.flags & ts.SymbolFlags.Value)) return undefined;
   let lowest;
   for (const decl of symbol.declarations ?? []) {
     if (!isObsidianDts(decl.getSourceFile())) continue;
