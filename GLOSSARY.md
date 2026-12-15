@@ -540,3 +540,10 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - Nothing in a video's YouTube description becomes a vault tag. New notes escape `#word` as
   `\#word`; older notes are fixed by the *Stop description hashtags being tags in all video notes*
   command, which only touches the description section (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md).
+### 2026-12-06 (alert duplicates and schedule, Isaiah)
+
+- **One device sends alerts**, picked on Alerts > *Send alerts from* (synced; any user, any device).
+  Fixes duplicate alerts from Mac + iPhone both sending.
+- **When to send**: Right away, Every hour, Every 4 hours, Once a day at an hour. A scheduled
+  send checks every channel first, then one alert listing every new video (about 40 lines, then
+  "+N more in the hub"; ntfy caps a body at 4,096 bytes). Scope: docs/V1-SCOPE-ALERT-DIGEST.md.

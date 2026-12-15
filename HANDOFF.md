@@ -41,6 +41,8 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    Isaiah uses ntfy.sh with Alerts, Format Text. Needs his iPhone tap test after merge.
 4b. Description hashtags no longer become vault tags (docs/V1-SCOPE-NO-DESCRIPTION-TAGS.md, PR #159):
    new notes escape `#word`; one-off command fixes older notes. Needs Isaiah's iPhone check.
+4c. Alerts: one sender + scheduled digest (docs/V1-SCOPE-ALERT-DIGEST.md, PR #153, merged
+   2026-12-14). Needs Isaiah's Mac+iPhone test.
 5. UI polish: Cinema design language picked (docs/V1-SCOPE-CINEMA-UI.md, includes #133). Building on
    `claude/project-thread-cb7hxd`: hub cards, pills, Preview done. Isaiah chose OUR player controls
    (2026-11-27) and the row under the video (2026-12-13, replaced the 12-06 top row); that is the only layout now, the
