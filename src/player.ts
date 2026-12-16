@@ -14,6 +14,7 @@ import type { PlaybackWindow, SilenceSource } from "./silence.ts";
 // the whole resolver — and its `child_process` import — into every bundle that
 // touches the player, which is one of the two reasons the plugin could not load
 // on mobile.
+import { isProxiedHls } from "./stream.ts";
 import type { ResolvedStream, StreamProvider } from "./stream.ts";
 import { fullscreenPress } from "./fullscreen.ts";
 import { recordPlaybackError, recordPlayer } from "./feedback.ts";
@@ -440,7 +441,8 @@ export class YtFreePlayer {
   /**
    * The first stream is already an HLS manifest the phone plays itself
    * (VISIONOS's, 0.2.3): iOS climbs to HD on its own, so the HD lookup is
-   * skipped rather than swapping in a stitched stream that stops early.
+   * skipped rather than swapping in a stitched stream that stops early. The
+   * same on the desktop when hls.js plays that manifest (GitHub #166).
    */
   private fastHls = false;
   /** Where the picture is: the host YouTube's player mounts over. */
@@ -822,6 +824,16 @@ export class YtFreePlayer {
   }
 
   /** The HD state to show, read off hls.js's levels for the rung now playing. */
+  /**
+   * A client's manifest played by hls.js (desktop, GitHub #166) is the 360p
+   * stream and HD at once: with HD off for this video it is held to the
+   * highest rung at or under 360p, with HD on it climbs freely.
+   */
+  private capRungs(hls: Hls): void {
+    if (!this.fastHls || this.nativeHls) return;
+    hls.autoLevelCapping = this.wantHd === false ? sdRung(hls.levels.map((l) => l.height)) : -1;
+  }
+
   private hdFromLevel(hls: Hls, level: number): void {
     const heights = hls.levels.map((l) => l.height).filter((h) => h > 0);
     const height = hls.levels[level]?.height;
@@ -3571,7 +3583,9 @@ export class YtFreePlayer {
   private async downgrade(gen: number): Promise<void> {
     if (!this.upgraded) {
       // 360p already plays; only an HD lookup may be in flight, and `gen`
-      // has already told it to stand down.
+      // has already told it to stand down. A client's manifest through hls.js
+      // (desktop, #166) climbs by itself, so it is held at 360p.
+      if (this.hls) this.capRungs(this.hls);
       this.setHd(this.sdState(this.hdState.height));
       return;
     }
@@ -3937,6 +3951,14 @@ export class YtFreePlayer {
 
   private async upgrade(pending?: Promise<ResolvedStream>, gen = this.qualityGen): Promise<void> {
     if (this.fastHls && !pending) {
+      // Already HLS through hls.js (desktop, #166): lift the 360p cap; the
+      // badge follows its rungs.
+      if (this.hls) {
+        this.capRungs(this.hls);
+        if (this.hls.currentLevel >= 0) this.hdFromLevel(this.hls, this.hls.currentLevel);
+        else this.setHd({ ...this.hdState, phase: "climbing" });
+        return;
+      }
       // Already HLS: iOS picks the height (see `fastHls`); the badge follows `resize`.
       const height = this.video.videoHeight || this.hdState.height;
       this.setHd({ phase: height ? rungPhase(height, Math.max(height, NATIVE_HLS_TOP)) : "climbing", height, top: NATIVE_HLS_TOP });
@@ -4016,7 +4038,8 @@ export class YtFreePlayer {
       !stream.virtual &&
       Platform.isMobile &&
       this.video.canPlayType("application/vnd.apple.mpegurl") !== "";
-    if (!this.upgraded) this.fastHls = this.nativeHls;
+    // A client's manifest through hls.js (desktop, #166) climbs on its own too.
+    if (!this.upgraded) this.fastHls = this.nativeHls || isProxiedHls(stream);
 
     if (stream.isHls && Hls.isSupported() && !this.nativeHls) {
       const hls = new Hls({
@@ -4068,10 +4091,17 @@ export class YtFreePlayer {
       hls.on(Hls.Events.MANIFEST_PARSED, resume);
       // The badge follows the rung actually on screen, not the one being
       // fetched: a jump's low-res first chunk shows as the dip it is.
-      hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => this.hdFromLevel(hls, data.level));
+      // A client's manifest (desktop, #166) is held at 360p while HD is off.
+      if (isProxiedHls(stream)) hls.on(Hls.Events.MANIFEST_PARSED, () => this.capRungs(hls));
+      hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
+        if (isProxiedHls(stream) && this.wantHd === false) return;
+        this.hdFromLevel(hls, data.level);
+      });
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (!data.fatal) return;
-        if (stream.virtual) {
+        // A client's manifest (desktop 360p, #166) is the first stream, not
+        // HD: its failure is the 360p link's, below.
+        if (stream.virtual && !isProxiedHls(stream)) {
           console.warn("YouTube for You: HD stream failed", data.type, data.details, data.error?.message ?? "");
           // Hours in, an expired URL is the likely cause, and a fresh HD
           // resolve is the cure. Any other failure means HD does not work for
@@ -4482,4 +4512,13 @@ function safeAreaInsets(): { top: number; bottom: number } {
     return Number.isFinite(value) ? value : 0;
   };
   return { top: read("--safe-area-inset-top"), bottom: read("--safe-area-inset-bottom") };
+}
+
+/** The highest rung at or under 360p (levels run low to high), else the lowest. */
+export function sdRung(heights: number[]): number {
+  let pick = 0;
+  heights.forEach((h, i) => {
+    if (h > 0 && h <= 360) pick = i;
+  });
+  return pick;
 }

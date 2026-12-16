@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolveFromClients } from "../src/mobile/player-response.ts";
+import { hlsPlayback, resolveFromClients } from "../src/mobile/player-response.ts";
 import type { PlayerResponse, ResolveClient } from "../src/mobile/player-response.ts";
 
 const fixture = (name: string): PlayerResponse =>
@@ -99,7 +99,7 @@ test("VISIONOS's HLS manifest is used before ANDROID_VR (Isaiah's iPhone, 2026-1
   assert.deepEqual(a.asked, ["android", "visionos"]);
 });
 
-test("no native HLS (desktop, Android): VISIONOS's manifest is passed over", async () => {
+test("no way to play HLS (Android): VISIONOS's manifest is passed over", async () => {
   const a = asker({ android: NO_MUXED, visionos: HLS, android_vr: OK });
   const s = await resolveFromClients(a.ask, false);
   assert.equal(s.isHls, false);
@@ -110,4 +110,20 @@ test("refused everywhere: the first refusal is the error", async () => {
   const refused: PlayerResponse = { playabilityStatus: { status: "UNPLAYABLE", reason: "Video unavailable" } };
   const a = asker({ visionos: refused, android: refused, android_vr: refused, ios: refused });
   await assert.rejects(resolveFromClients(a.ask), /Video unavailable/);
+});
+
+test("the desktop plays a client's manifest through requestUrl; Android still passes it over (GitHub #166)", () => {
+  // Before #166 the desktop passed VISIONOS's manifest over and, with no
+  // itag 18 from ANDROID, ended in YouTube's player.
+  assert.equal(hlsPlayback(false, false), "proxied");
+  assert.equal(hlsPlayback(false, true), "proxied");
+  assert.equal(hlsPlayback(true, true), "native");
+  assert.equal(hlsPlayback(true, false), "none");
+});
+
+test("desktop: VISIONOS's manifest wins over ANDROID_VR, as on the iPhone (GitHub #166)", async () => {
+  const a = asker({ android: NO_MUXED, visionos: HLS, android_vr: OK });
+  const s = await resolveFromClients(a.ask, hlsPlayback(false, false) !== "none");
+  assert.equal(s.isHls, true);
+  assert.deepEqual(a.asked, ["android", "visionos"]);
 });

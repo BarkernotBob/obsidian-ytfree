@@ -537,3 +537,11 @@ test("which resolve failures are a network blip worth one retry (#121)", async (
   assert.ok(!isNetworkBlip(new MobileResolveError("no-format", "none")));
   assert.ok(!isNetworkBlip(new Error("ERROR: unable to extract")), "yt-dlp errors move to the next tier as before");
 });
+
+test("desktop's own HLS is held at its 360p rung while HD is off (#166)", async () => {
+  const { sdRung } = await import("../src/player.ts");
+  // hls.js sorts its levels lowest first, so the cap is an index into that order.
+  assert.equal(sdRung([144, 240, 360, 720, 1080]), 2);
+  assert.equal(sdRung([720, 1080]), 0, "no rung at 360p or below: the lowest one");
+  assert.equal(sdRung([]), 0);
+});

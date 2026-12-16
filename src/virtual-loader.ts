@@ -14,6 +14,11 @@
  * and bytes so far, which is what hls.js's bandwidth estimate and abandon rule
  * read. Where it cannot (`requestUrl`), both are filled in at the end.
  *
+ * The same loader plays a client's own HLS manifest on the desktop (GitHub
+ * #166): with `fetchUrl` set, a request with no byte range (a playlist, a
+ * whole segment) is fetched through it, so googlevideo's missing CORS header
+ * no longer matters.
+ *
  * Type-only imports from hls.js: the player already bundles it, and this file
  * has to load under `node --test` without it.
  */
@@ -43,6 +48,10 @@ function newStats(): LoaderStats {
 }
 
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+function hasRange(context: LoaderContext): boolean {
+  return context.rangeStart !== undefined && context.rangeEnd !== undefined && context.rangeEnd > context.rangeStart;
+}
 
 export type LoaderClass = new (config: HlsConfig) => Loader<LoaderContext>;
 
@@ -106,7 +115,13 @@ export function virtualLoader(source: VirtualPlaylist): LoaderClass {
       const text = source.files[context.url];
       const lazy = text === undefined ? source.lazyFiles?.[context.url] : undefined;
       const work: Promise<string | ArrayBuffer> =
-        text !== undefined ? Promise.resolve(text) : lazy ? lazy() : this.fetchBytes(context);
+        text !== undefined
+          ? Promise.resolve(text)
+          : lazy
+            ? lazy()
+            : source.fetchUrl && !hasRange(context)
+              ? source.fetchUrl(context.url, context.responseType === "arraybuffer" ? "arraybuffer" : "text")
+              : this.fetchBytes(context);
 
       work.then(
         (data) => {
