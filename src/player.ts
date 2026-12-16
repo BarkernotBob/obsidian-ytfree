@@ -824,6 +824,16 @@ export class YtFreePlayer {
   }
 
   /** The HD state to show, read off hls.js's levels for the rung now playing. */
+  /**
+   * A client's manifest played by hls.js (desktop, GitHub #166) is the 360p
+   * stream and HD at once: with HD off for this video it is held to the
+   * highest rung at or under 360p, with HD on it climbs freely.
+   */
+  private capRungs(hls: Hls): void {
+    if (!this.fastHls || this.nativeHls) return;
+    hls.autoLevelCapping = this.wantHd === false ? sdRung(hls.levels.map((l) => l.height)) : -1;
+  }
+
   private hdFromLevel(hls: Hls, level: number): void {
     const heights = hls.levels.map((l) => l.height).filter((h) => h > 0);
     const height = hls.levels[level]?.height;
@@ -3573,7 +3583,9 @@ export class YtFreePlayer {
   private async downgrade(gen: number): Promise<void> {
     if (!this.upgraded) {
       // 360p already plays; only an HD lookup may be in flight, and `gen`
-      // has already told it to stand down.
+      // has already told it to stand down. A client's manifest through hls.js
+      // (desktop, #166) climbs by itself, so it is held at 360p.
+      if (this.hls) this.capRungs(this.hls);
       this.setHd(this.sdState(this.hdState.height));
       return;
     }
@@ -3939,8 +3951,10 @@ export class YtFreePlayer {
 
   private async upgrade(pending?: Promise<ResolvedStream>, gen = this.qualityGen): Promise<void> {
     if (this.fastHls && !pending) {
-      // Already HLS through hls.js (desktop, #166): the badge follows its rungs.
+      // Already HLS through hls.js (desktop, #166): lift the 360p cap; the
+      // badge follows its rungs.
       if (this.hls) {
+        this.capRungs(this.hls);
         if (this.hls.currentLevel >= 0) this.hdFromLevel(this.hls, this.hls.currentLevel);
         else this.setHd({ ...this.hdState, phase: "climbing" });
         return;
@@ -4077,7 +4091,12 @@ export class YtFreePlayer {
       hls.on(Hls.Events.MANIFEST_PARSED, resume);
       // The badge follows the rung actually on screen, not the one being
       // fetched: a jump's low-res first chunk shows as the dip it is.
-      hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => this.hdFromLevel(hls, data.level));
+      // A client's manifest (desktop, #166) is held at 360p while HD is off.
+      if (isProxiedHls(stream)) hls.on(Hls.Events.MANIFEST_PARSED, () => this.capRungs(hls));
+      hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
+        if (isProxiedHls(stream) && this.wantHd === false) return;
+        this.hdFromLevel(hls, data.level);
+      });
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (!data.fatal) return;
         // A client's manifest (desktop 360p, #166) is the first stream, not
@@ -4493,4 +4512,13 @@ function safeAreaInsets(): { top: number; bottom: number } {
     return Number.isFinite(value) ? value : 0;
   };
   return { top: read("--safe-area-inset-top"), bottom: read("--safe-area-inset-bottom") };
+}
+
+/** The highest rung at or under 360p (levels run low to high), else the lowest. */
+export function sdRung(heights: number[]): number {
+  let pick = 0;
+  heights.forEach((h, i) => {
+    if (h > 0 && h <= 360) pick = i;
+  });
+  return pick;
 }

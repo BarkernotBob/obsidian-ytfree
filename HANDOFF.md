@@ -22,6 +22,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    overlay has PiP, seek + Fullscreen (Back/Forward only in the plugin's fullscreen); HD is a switch in Options; details card in the open
    description; note title hidden; opens below Properties. Not rendered in a browser yet (cloud has
    none): `node scripts/row-layout-harness.mjs` on the Mac, then Isaiah's phone test.
+0. #166 desktop own stream (nightly, 2026-12-16): desktop now asks VISIONOS for its HLS and plays it
+   through requestUrl (virtualLoader `fetchUrl`); 360p pick caps the rungs. Needs a Mac check of the
+   `stream:` log line (PR's Manual test).
 0. Phone 360p link from VISIONOS first (2026-12-11, branch `claude/project-thread-1rl0lv`):
    ANDROID stopped offering a usable itag 18 ("YouTube offered no single-file format"), so most
    phone videos ended in YouTube's player. Untested on a device; needs one phone check.
