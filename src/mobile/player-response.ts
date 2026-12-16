@@ -123,6 +123,17 @@ export function toStream(url: string, isHls: boolean): ResolvedStream {
   };
 }
 
+/**
+ * How this device can play a client's HLS manifest (GitHub #166). An iPhone
+ * plays it in its own `<video>`. The desktop hands it to hls.js with a loader
+ * that sends every request through `requestUrl`, as stitched HD already does.
+ * Android is left as it was: no manifest from the walk.
+ */
+export function hlsPlayback(isMobile: boolean, canPlayNative: boolean): "native" | "proxied" | "none" {
+  if (isMobile && canPlayNative) return "native";
+  return isMobile ? "none" : "proxied";
+}
+
 /** The clients asked for the single-file 360p link, in order. */
 export const MUXED_CLIENTS = ["android", "visionos", "android_vr"] as const;
 // (A client's HLS manifest counts too, in the same order: VISIONOS has one.)
@@ -142,10 +153,11 @@ export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
 export async function resolveFromClients(
   ask: (client: ResolveClient) => Promise<PlayerResponse>,
   /**
-   * The device plays an HLS manifest in its own `<video>` (an iPhone does).
-   * Off, a client's manifest is passed over: desktop and Android would hand it
-   * to hls.js, and googlevideo sends no CORS header, so it would only fail
-   * slowly. IOS's manifest at the end is offered as before.
+   * The device can play a client's HLS manifest: in its own `<video>` (an
+   * iPhone), or through hls.js with every request sent by `requestUrl` (the
+   * desktop, GitHub #166). Off (Android), a client's manifest is passed over:
+   * hls.js's own XHR is refused, as googlevideo sends no CORS header. IOS's
+   * manifest at the end is offered as before.
    */
   nativeHls = true,
 ): Promise<ResolvedStream> {

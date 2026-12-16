@@ -410,6 +410,40 @@ test("the loader answers playlists from memory and media as inclusive ranges", a
   assert.deepEqual(c.events, ["err:0"]);
 });
 
+test("a client's own HLS manifest: playlists and whole segments go through fetchUrl (GitHub #166)", async () => {
+  // Desktop: VISIONOS's manifest played by hls.js. Its XHR would be refused
+  // (googlevideo sends no CORS header), so every request is the loader's.
+  const asked: string[] = [];
+  const Loader = virtualLoader({
+    files: {},
+    fetchRange: async () => {
+      throw new Error("no byte range expected");
+    },
+    fetchUrl: async (u, as) => {
+      asked.push(`${as}:${u}`);
+      return as === "text" ? "#EXTM3U" : new ArrayBuffer(42);
+    },
+  });
+
+  const a = callbacks();
+  new Loader({} as never).load({ url: "https://manifest.googlevideo.com/hls_variant", responseType: "text" }, loaderConfig, a.cb as never);
+  await a.done;
+  assert.deepEqual(a.events, ["ok:text"]);
+
+  const b = callbacks();
+  new Loader({} as never).load(
+    { url: "https://rr1.googlevideo.com/videoplayback/sq/1", responseType: "arraybuffer", rangeStart: 0, rangeEnd: 0 },
+    loaderConfig,
+    b.cb as never,
+  );
+  await b.done;
+  assert.deepEqual(b.events, ["ok:42"]);
+  assert.deepEqual(asked, [
+    "text:https://manifest.googlevideo.com/hls_variant",
+    "arraybuffer:https://rr1.googlevideo.com/videoplayback/sq/1",
+  ]);
+});
+
 test("the loader builds a lazy playlist on first request, without a byte fetch (#35)", async () => {
   let built = 0;
   const Loader = virtualLoader({

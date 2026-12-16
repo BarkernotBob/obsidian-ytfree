@@ -21,11 +21,12 @@
  * the app around it. This file is only the request.
  */
 
-import { Platform } from "obsidian";
+import { Platform, requestUrl } from "obsidian";
 import { CLIENTS, fetchPlayer } from "../innertube.ts";
-import type { ResolvedStream } from "../stream.ts";
-import { MobileResolveError, resolveFromClients } from "./player-response.ts";
-import type { PlayerResponse } from "./player-response.ts";
+import { governor } from "../request-governor.ts";
+import type { ResolvedStream, VirtualPlaylist } from "../stream.ts";
+import { hlsPlayback, MobileResolveError, resolveFromClients } from "./player-response.ts";
+import type { PlayerResponse, ResolveClient } from "./player-response.ts";
 
 export * from "./player-response.ts";
 
@@ -54,9 +55,45 @@ async function callPlayer(videoId: string, client: keyof typeof CLIENTS): Promis
  * through the vault would 403 the moment the phone is on cellular. Resolution
  * has to happen on the device that plays.
  */
-export function resolveMobileStream(videoId: string): Promise<ResolvedStream> {
+export async function resolveMobileStream(videoId: string): Promise<ResolvedStream> {
   // The same test the player uses for `nativeHls`.
-  const nativeHls =
-    Platform.isMobile && createEl("video").canPlayType("application/vnd.apple.mpegurl") !== "";
-  return resolveFromClients((client) => callPlayer(videoId, client), nativeHls);
+  const playback = hlsPlayback(
+    Platform.isMobile,
+    createEl("video").canPlayType("application/vnd.apple.mpegurl") !== "",
+  );
+  // The client that gave the answer is the last one asked: its manifest's
+  // requests carry its User-Agent, as stitched HD's do.
+  let last: ResolveClient = "android";
+  const stream = await resolveFromClients((client) => {
+    last = client;
+    return callPlayer(videoId, client);
+  }, playback !== "none");
+  if (!stream.isHls || playback !== "proxied") return stream;
+  return { ...stream, virtual: proxiedPlaylist(CLIENTS[last].ua) };
+}
+
+/**
+ * YouTube's own playlists and segments, for hls.js on the desktop (GitHub
+ * #166). hls.js would fetch them with XHR, which googlevideo refuses (no CORS
+ * header); `requestUrl` goes through Electron's main process, which needs none.
+ * It can be neither cancelled nor watched, so the loader's `io` is ignored.
+ */
+function proxiedPlaylist(ua: string): VirtualPlaylist {
+  const get = async (url: string, headers: Record<string, string>) => {
+    governor.count("range");
+    const response = await requestUrl({ url, headers: { "User-Agent": ua, ...headers }, throw: false });
+    if (response.status < 200 || response.status >= 300) {
+      throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+    }
+    return response;
+  };
+  return {
+    files: {},
+    fetchUrl: async (url, as) => {
+      const response = await get(url, {});
+      return as === "arraybuffer" ? response.arrayBuffer : response.text;
+    },
+    // Only if a playlist names byte ranges (`EXT-X-BYTERANGE`); YouTube's do not.
+    fetchRange: async (url, start, end) => (await get(url, { Range: `bytes=${start}-${end}` })).arrayBuffer,
+  };
 }

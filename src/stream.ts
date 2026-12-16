@@ -67,6 +67,18 @@ export interface VirtualPlaylist {
   lazyFiles?: Record<string, () => Promise<string>>;
   /** Inclusive byte range `[start, end]` of a media URL. */
   fetchRange: (url: string, start: number, end: number, io?: RangeIO) => Promise<ArrayBuffer>;
+  /**
+   * Set when the playlists are YouTube's own, not built in memory: a client's
+   * HLS manifest played by hls.js on the desktop (GitHub #166). Every
+   * playlist and whole segment is fetched through this (`requestUrl`, which
+   * needs no CORS header). Without it a request with no byte range is refused.
+   */
+  fetchUrl?: (url: string, as: "text" | "arraybuffer") => Promise<string | ArrayBuffer>;
+}
+
+/** A YouTube HLS manifest whose requests all go through `fetchUrl` (GitHub #166). */
+export function isProxiedHls(stream: ResolvedStream): boolean {
+  return stream.isHls && !!stream.virtual?.fetchUrl;
 }
 
 /**

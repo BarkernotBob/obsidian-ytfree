@@ -14,6 +14,7 @@ import type { PlaybackWindow, SilenceSource } from "./silence.ts";
 // the whole resolver — and its `child_process` import — into every bundle that
 // touches the player, which is one of the two reasons the plugin could not load
 // on mobile.
+import { isProxiedHls } from "./stream.ts";
 import type { ResolvedStream, StreamProvider } from "./stream.ts";
 import { fullscreenPress } from "./fullscreen.ts";
 import { recordPlaybackError, recordPlayer } from "./feedback.ts";
@@ -440,7 +441,8 @@ export class YtFreePlayer {
   /**
    * The first stream is already an HLS manifest the phone plays itself
    * (VISIONOS's, 0.2.3): iOS climbs to HD on its own, so the HD lookup is
-   * skipped rather than swapping in a stitched stream that stops early.
+   * skipped rather than swapping in a stitched stream that stops early. The
+   * same on the desktop when hls.js plays that manifest (GitHub #166).
    */
   private fastHls = false;
   /** Where the picture is: the host YouTube's player mounts over. */
@@ -3937,6 +3939,12 @@ export class YtFreePlayer {
 
   private async upgrade(pending?: Promise<ResolvedStream>, gen = this.qualityGen): Promise<void> {
     if (this.fastHls && !pending) {
+      // Already HLS through hls.js (desktop, #166): the badge follows its rungs.
+      if (this.hls) {
+        if (this.hls.currentLevel >= 0) this.hdFromLevel(this.hls, this.hls.currentLevel);
+        else this.setHd({ ...this.hdState, phase: "climbing" });
+        return;
+      }
       // Already HLS: iOS picks the height (see `fastHls`); the badge follows `resize`.
       const height = this.video.videoHeight || this.hdState.height;
       this.setHd({ phase: height ? rungPhase(height, Math.max(height, NATIVE_HLS_TOP)) : "climbing", height, top: NATIVE_HLS_TOP });
@@ -4016,7 +4024,8 @@ export class YtFreePlayer {
       !stream.virtual &&
       Platform.isMobile &&
       this.video.canPlayType("application/vnd.apple.mpegurl") !== "";
-    if (!this.upgraded) this.fastHls = this.nativeHls;
+    // A client's manifest through hls.js (desktop, #166) climbs on its own too.
+    if (!this.upgraded) this.fastHls = this.nativeHls || isProxiedHls(stream);
 
     if (stream.isHls && Hls.isSupported() && !this.nativeHls) {
       const hls = new Hls({
@@ -4071,7 +4080,9 @@ export class YtFreePlayer {
       hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => this.hdFromLevel(hls, data.level));
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (!data.fatal) return;
-        if (stream.virtual) {
+        // A client's manifest (desktop 360p, #166) is the first stream, not
+        // HD: its failure is the 360p link's, below.
+        if (stream.virtual && !isProxiedHls(stream)) {
           console.warn("YouTube for You: HD stream failed", data.type, data.details, data.error?.message ?? "");
           // Hours in, an expired URL is the likely cause, and a fresh HD
           // resolve is the cure. Any other failure means HD does not work for
