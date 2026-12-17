@@ -22,6 +22,8 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
    overlay has PiP, seek + Fullscreen (Back/Forward only in the plugin's fullscreen); HD is a switch in Options; details card in the open
    description; note title hidden; opens below Properties. Not rendered in a browser yet (cloud has
    none): `node scripts/row-layout-harness.mjs` on the Mac, then Isaiah's phone test.
+0. #177 update notice (nightly, 2026-12-17): checked with every new-video poll / sync press (5-min
+   floor) and on load after a plugin update; daily otherwise. Unit-tested; ships with the next release.
 0. #166 desktop own stream (nightly, 2026-12-16): desktop now asks VISIONOS for its HLS and plays it
    through requestUrl (virtualLoader `fetchUrl`); 360p pick caps the rungs. Needs a Mac check of the
    `stream:` log line (PR's Manual test).

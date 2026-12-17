@@ -2,10 +2,15 @@
  * "A newer YouTube for You is out" — the notice at the top of the hub.
  *
  * For people who keep Obsidian's plugin auto-update off (Isaiah, 2026-12-06).
- * Reads one public file, the `manifest.json` of the latest GitHub release, at
- * most once a day, and links to Obsidian's own plugin page to update. It never
+ * Reads one public file, the `manifest.json` of the latest GitHub release, and
+ * links to Obsidian's own plugin page to update. It never
  * downloads or installs anything: Obsidian's developer policies forbid a plugin
  * that updates itself. Scope: `docs/V1-SCOPE-UPDATE-NOTICE.md`.
+ *
+ * When it checks (GitHub #177): with every new-video poll and every press of
+ * the hub's sync button, never more than once per `CHECK_FLOOR_MS`; on load
+ * when the stored answer came from another installed version; and once a day
+ * for a session that never polls.
  *
  * Pure apart from the injected `fetchManifest` and `storage`, so it runs under
  * plain `node --test`.
@@ -20,12 +25,17 @@ export const PLUGIN_PAGE_URI = "obsidian://show-plugin?id=ytfree";
 
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 
+/** The least time between two checks, however many polls ask (GitHub #177). */
+export const CHECK_FLOOR_MS = 5 * 60 * 1000;
+
 /** What the last check found, kept on this device only. */
 export interface UpdateCheckRecord {
   checkedAt: number;
   /** Null until a check has succeeded. */
   latest: string | null;
   minAppVersion: string | null;
+  /** The installed version that made this check; null in records from before #177. */
+  checkedBy: string | null;
 }
 
 /** Device-local key/value store — Obsidian's `loadLocalStorage` in the app. */
@@ -75,14 +85,24 @@ export function readRecord(raw: unknown): UpdateCheckRecord | null {
     checkedAt: r.checkedAt,
     latest: looksLikeVersion(r.latest) ? r.latest.trim() : null,
     minAppVersion: looksLikeVersion(r.minAppVersion) ? r.minAppVersion.trim() : null,
+    checkedBy: typeof r.checkedBy === "string" ? r.checkedBy : null,
   };
 }
 
-/** Due when never checked, a day has passed, or the clock went backwards. */
-export function checkDue(record: UpdateCheckRecord | null, now: number): boolean {
+/**
+ * Due when never checked, `every` has passed, the clock went backwards, or a
+ * different version of the plugin made the last check (it was just updated).
+ */
+export function checkDue(
+  record: UpdateCheckRecord | null,
+  now: number,
+  installed: string,
+  every: number = CHECK_EVERY_MS,
+): boolean {
   if (!record) return true;
   if (now < record.checkedAt) return true;
-  return now - record.checkedAt >= CHECK_EVERY_MS;
+  if (record.checkedBy !== installed) return true;
+  return now - record.checkedAt >= every;
 }
 
 /**
@@ -169,12 +189,29 @@ export class UpdateChecker {
     void this.checkIfDue();
   }
 
-  /** Runs the check when a day has passed. Never throws; one at a time. */
+  /**
+   * Runs the check when a day has passed or the plugin was updated since the
+   * last one: on load and on the hourly timer. Never throws; one at a time.
+   */
   checkIfDue(): Promise<void> {
+    return this.checkIfOlderThan(CHECK_EVERY_MS);
+  }
+
+  /**
+   * Runs the check unless one ran in the last `CHECK_FLOOR_MS`: with every
+   * new-video poll and the sync button (GitHub #177). Never throws.
+   */
+  checkSoon(): Promise<void> {
+    return this.checkIfOlderThan(CHECK_FLOOR_MS);
+  }
+
+  private checkIfOlderThan(every: number): Promise<void> {
     if (!this.opts.enabled()) return Promise.resolve();
+    if (this.running) return this.running;
     const now = (this.opts.now ?? Date.now)();
-    if (!checkDue(readRecord(this.opts.storage.read(RECORD_KEY)), now)) return Promise.resolve();
-    this.running ??= this.check(now).finally(() => {
+    const record = readRecord(this.opts.storage.read(RECORD_KEY));
+    if (!checkDue(record, now, this.opts.installed, every)) return Promise.resolve();
+    this.running = this.check(now).finally(() => {
       this.running = null;
     });
     return this.running;
@@ -185,14 +222,16 @@ export class UpdateChecker {
     // A failed check keeps the last good answer: being offline should not
     // hide a notice that was right yesterday.
     const previous = readRecord(this.opts.storage.read(RECORD_KEY));
+    const checkedBy = this.opts.installed;
     let record: UpdateCheckRecord = {
       checkedAt: now,
       latest: previous?.latest ?? null,
       minAppVersion: previous?.minAppVersion ?? null,
+      checkedBy,
     };
     try {
       const parsed = parseManifest(await this.opts.fetchManifest());
-      if (parsed) record = { checkedAt: now, latest: parsed.version, minAppVersion: parsed.minAppVersion };
+      if (parsed) record = { checkedAt: now, latest: parsed.version, minAppVersion: parsed.minAppVersion, checkedBy };
       else this.opts.log?.("update check: release manifest not understood");
     } catch (error) {
       this.opts.log?.(`update check failed: ${error instanceof Error ? error.message : String(error)}`);
