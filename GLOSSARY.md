@@ -532,7 +532,10 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - **The hub says when a newer version is out** ("for people who leave auto update off"). One line
   above the list, Update opens `obsidian://show-plugin?id=ytfree` (Obsidian's own updater), × hides
   it until the next version. Scope: docs/V1-SCOPE-UPDATE-NOTICE.md.
-- Source = the latest GitHub release's `manifest.json`, once a day per device, device-local storage.
+- Source = the latest GitHub release's `manifest.json`, device-local storage.
+  **When (2026-12-16, Isaiah, GitHub #177):** "every check for new videos to also check for an
+  update" — each new-video poll and sync press, at most once per 5 minutes; also on load when the
+  installed version changed; else once a day.
   **On by default** (Settings → Advanced), disclosed in the README. The plugin never installs
   anything itself (Obsidian policy forbids self-updating).
 ### 2026-12-06 (description hashtags, Isaiah)

@@ -1203,6 +1203,8 @@ export default class YtFreePlugin extends Plugin {
    * The update notice. Device-local (never synced) because what is installed,
    * and what was dismissed, is per device. A few seconds after start, so it
    * never competes with opening the vault; then an hourly "is a day up yet".
+   * Every new-video poll and sync press checks too (GitHub #177, see
+   * `checkSoon`), so a new release shows within one poll period.
    */
   private setupUpdateCheck(): void {
     this.updateChecker = new UpdateChecker({
@@ -1403,6 +1405,8 @@ export default class YtFreePlugin extends Plugin {
    * polls the channel feeds.
    */
   async syncNow(): Promise<void> {
+    // GitHub, not YouTube, so a bot-check pause does not hold it (GitHub #177).
+    void this.updateChecker.checkSoon();
     // Hundreds of feeds are exactly the burst the pause
     // exists to stop, pressed button or not (GitHub #31).
     const paused = botCheck.message();
@@ -1437,12 +1441,14 @@ export default class YtFreePlugin extends Plugin {
     // A scheduled alert digest checks every channel itself before it sends
     // (docs/V1-SCOPE-ALERT-DIGEST.md), so it stands in for this minute's poll.
     if (await this.subscriptions.runDigestIfDue()) {
+      void this.updateChecker.checkSoon();
       this.refreshHub();
       return;
     }
     // Every channel once per period (GitHub #66: measured safe, no rounds).
     const gap = Math.max(5, this.settings.subscriptionsPollMinutes) * 60_000;
     if (!pollIsDue(this.subscriptions.state, Date.now(), gap, Platform.isDesktopApp)) return;
+    void this.updateChecker.checkSoon();
     await this.subscriptions.poll();
     this.refreshHub();
   }

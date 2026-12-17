@@ -17,13 +17,15 @@ some people leave off auto update."
 
 - Reads `manifest.json` from the latest GitHub release of `BarkernotBob/obsidian-ytfree`
   (`github.com/…/releases/latest/download/manifest.json`), the same file Obsidian installs.
-- At most once every 24 hours per device, a few seconds after Obsidian starts, and again on the
-  daily mark while Obsidian stays open. The last answer is kept in Obsidian's per-vault local
-  storage (never synced), so a restart does not re-check.
+- With every check for new videos: each scheduled poll and each press of the hub's sync button
+  (GitHub #177, 2026-12-16), but never more than once every 5 minutes.
+- On load when the plugin was updated since the last check; otherwise at most once every 24 hours
+  a few seconds after Obsidian starts, and on the daily mark while Obsidian stays open. The last
+  answer is kept in Obsidian's per-vault local storage (never synced).
 - Shown only if the release's version is higher than the installed one **and** its
   `minAppVersion` is one this Obsidian meets (otherwise Obsidian would not offer the update).
-- Any failure (offline, GitHub down, bad JSON) is silent: no notice, a `console.debug` line, try
-  again next day.
+- Any failure (offline, GitHub down, bad JSON) is silent: no notice, a `console.debug` line, the last good
+  answer kept, try again at the next poll.
 - Sends nothing but a plain GET. No IDs, no vault data, no YouTube request.
 
 ## Setting
