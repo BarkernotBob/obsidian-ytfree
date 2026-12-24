@@ -15,6 +15,9 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. **Ground-up redesign proposal** (2026-12-24, docs/V1-SCOPE-REDESIGN.md): Isaiah dropped Cinema as
+   the base. Proposal = hub as day-grouped listings + the moment rail (note timestamps as ticks on the
+   seek bar, yellow Mark button). Mockup https://claude.ai/artifact/8xLZxL7XmdsCa5Boqp3DoM. Awaiting his pick; nothing built.
 0. **One control row under the video** (2026-12-13, docs/V1-SCOPE-ROW-LAYOUT.md): replaces the
    2026-12-06 top-row layout. Row: Collapse, speed | Back 10, Play, Forward 10 | Share, Options
    (10s buttons joined the row 2026-12-14); Hub at the far right of the sections strip (Preview:
