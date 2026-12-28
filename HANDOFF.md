@@ -2,7 +2,7 @@
 
 Current state only, under 80 lines, replace don't append. History: [docs/archive/](docs/archive/HANDOFF-history-2026-09.md).
 
-## Status (2026-11-26)
+## Status (2026-12-27)
 
 - **0.2.0 was the first store release; 0.2.1 is listed with a Caution label** (all MVP work merged: #46 search, #62 device pass, #104–#123).
   Isaiah phone-tested the integrated build before release. Display name "YouTube for You", id `ytfree`.
@@ -15,6 +15,11 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
 
 ## Next step
 
+0. **Bot check on Mac and iPhone** (2026-12-27, docs/STRATEGY-PLAYBACK.md): 0.2.5 went straight to
+   YouTube's player, which was bot-checked too. Fixed on main, not released: a refused walk starts
+   the pause, YouTube's player is taken down when refused, a card offers Try our player now / Open
+   in YouTube. Next: Isaiah's phone test with Wi-Fi off (tests/next-manual-tests.md), a release (it
+   also carries #176, which the Mac needs), then his pick on the strategy's steps 1 to 4.
 0. **One control row under the video** (2026-12-13, docs/V1-SCOPE-ROW-LAYOUT.md): replaces the
    2026-12-06 top-row layout. Row: Collapse, speed | Back 10, Play, Forward 10 | Share, Options
    (10s buttons joined the row 2026-12-14); Hub at the far right of the sections strip (Preview:
@@ -95,7 +100,7 @@ Current state only, under 80 lines, replace don't append. History: [docs/archive
   canary; live tools claim their daily run via `scripts/live-budget.mjs`.
 - A bot check pauses all automatic YouTube requests until a Play retry succeeds (retries at 1, 5,
   10, 30 min, 1 h, 2 h, then 6 h; `src/bot-check.ts`, stored in `localStorage` under
-  `ytfree-bot-check-until`). Clear that key to end a pause early.
+  `ytfree-bot-check-until`). Only a stream ends it, never ANDROID's empty "OK". Clear that key to end a pause early.
 - Offline HD: `"devOfflineHd": "<folder>"` in data.json (`scripts/make-offline-hd.mjs`). Kept answers:
   `localStorage` `ytfree-ytdlp-answers` / `ytfree-player-answers`. Requests: `src/request-governor.ts`.
 - `src/player.ts` uses constructor parameter properties, which Node's type stripping rejects; tests

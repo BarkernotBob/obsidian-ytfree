@@ -1,25 +1,20 @@
-# Next manual tests — 2026-12-15 (0.2.4 prep, PR #172)
-Build/version: main after PR #172
-Setup: On the Mac, Obsidian → Settings → Community plugins → turn ytfree off and on. Phone gets it on its next sync. Have one channel with new videos.
+# Next manual tests — 2026-12-27 (bot check)
+Build/version: main after the bot-check PR
+Setup: install the build on the Mac, then turn YouTube for You off and on in Community plugins on the Mac and the phone.
 
-## Phone hub (top of the screen)
-- [ ] Open the hub on the phone. **Expect:** three equal, larger buttons across the top (Filter, Search YouTube, Sync), then pills Inbox · Saved · Everything · More, then the count. No channel bar.
-- [ ] Scroll the list down, then a little up. **Expect:** the buttons, pills and count slide away together; scrolling up brings them all back.
-- [ ] Tap More. **Expect:** a menu with In progress, Hidden, History. Pick History. **Expect:** the list shows History and the pill now reads "History" and is highlighted. Tap Inbox to go back.
-- [ ] Tap Filter. **Expect:** a panel under the buttons with "Filter these videos" at the top and every channel below; the keyboard does not open by itself.
-- [ ] Pick a channel. **Expect:** the panel closes, the list shows that channel, and the Filter button is tinted. Open Filter, pick All channels. **Expect:** the tint goes away.
-- [ ] Open Filter, type a word in the box. **Expect:** the list narrows as you type; tap the dimmed list to close the panel; Filter stays tinted until the box is cleared.
+The checks from the 0.2.4 round are in this file's history (PR #172) if any are still open.
 
-## Preview
-- [ ] Open a video's Preview. **Expect:** no X over the picture (Picture in Picture is reachable); the bottom row has Close where Share was. Tap Close. **Expect:** the Preview closes.
+## Phone, at home on Wi-Fi
+- [ ] Play a video from the hub that you haven't opened today. **Expect:** it plays in our player. If YouTube is still blocking your Wi-Fi: a card that starts "YouTube is asking this network to prove it isn't a bot", with two buttons, *Open in YouTube* and *Try our player now*. YouTube's sign-in screen may flash first, but it doesn't stay.
+- [ ] If you got the card, play a second video. **Expect:** the card straight away, without YouTube's screen.
 
-## Player
-- [ ] Play a video (not full screen). **Expect:** no quality label (like "720p") in the corner while it plays; tap the picture and it shows with the controls, then hides with them.
-- [ ] Look at the speed button ("1x") on the control row. **Expect:** no grey box behind it, same as the buttons beside it, also right after you tap it.
+## Phone, Wi-Fi off
+- [ ] On that card, turn Wi-Fi off, wait a minute, press *Try our player now*. **Expect:** the video plays in our player.
+- [ ] Turn Wi-Fi back on and open the hub. **Expect:** no bot-check line at the top.
 
-## Details card in a note
-- [ ] In a video note on the phone, open the description and tap the channel name once. **Expect:** the channel opens; the keyboard does not come up.
-- [ ] Do the same with Subscribe. **Expect:** it acts on the first tap.
+## Mac
+- [ ] Play a video. **Expect:** our player, in HD within a few seconds, not YouTube's. If your Wi-Fi is still blocked: the same card.
+- [ ] Press *Open in YouTube* on a card. **Expect:** the video opens in your browser.
 
 ## If something fails
-Reply with the step, what you saw, and a screenshot.
+Reply with the step and a screenshot. The plugin's log (`youtube-player-log.txt` in its folder) has a line for every try.

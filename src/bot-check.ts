@@ -40,6 +40,15 @@ export function retryDelay(strikes: number): number {
   return RETRY_SCHEDULE_MS[i];
 }
 
+/** "Try our player now" may be pressed this long after the last try, no sooner. */
+export const MANUAL_RETRY_GAP_MS = 1 * MINUTE;
+
+/**
+ * How long YouTube's own player is left alone after it met the bot check too.
+ * Loading it again on every Play is one more refused request each time.
+ */
+export const EMBED_REFUSED_MS = 60 * MINUTE;
+
 /** yt-dlp's and InnerTube's wording for the bot check. Not an age gate. */
 const BOT_TEXT = /confirm you.?re not a bot/i;
 
@@ -89,6 +98,18 @@ export function pauseMessage(next: number, now: number = Date.now()): string {
   );
 }
 
+/**
+ * For the card over the picture, when YouTube's own player is refused as well
+ * and there is nothing left to play the video with here.
+ */
+export function blockedMessage(next: number, now: number = Date.now()): string {
+  return (
+    "YouTube is asking this network to prove it isn't a bot, and it is refusing its own player here too. " +
+    "On another network (Wi-Fi off, for example) it may play right away. Our player tries again by itself" +
+    (next > now ? ` with the first video you play after ${clockTime(next)}.` : " with the next video you play.")
+  );
+}
+
 /** Where the pause survives a reload. `localStorage` in the app. */
 export interface PauseStore {
   read(): string | null;
@@ -98,6 +119,8 @@ export interface PauseStore {
 interface Stored {
   strikes: number;
   next: number;
+  /** When YouTube's own player was last refused by the bot check; 0 = not. */
+  embed: number;
 }
 
 /** Parses what `persist` wrote, and the plain end time older builds wrote. */
@@ -106,14 +129,15 @@ function parseStored(raw: string | null, now: number): Stored | null {
   const legacy = Number(raw);
   if (Number.isFinite(legacy)) {
     // An older build's fixed pause: over once its end time has passed.
-    return legacy > now ? { strikes: 1, next: legacy } : null;
+    return legacy > now ? { strikes: 1, next: legacy, embed: 0 } : null;
   }
   try {
     const parsed = JSON.parse(raw) as Partial<Stored>;
     const strikes = Number(parsed.strikes);
     const next = Number(parsed.next);
     if (!Number.isInteger(strikes) || strikes < 1 || !Number.isFinite(next)) return null;
-    return { strikes, next };
+    const embed = Number(parsed.embed);
+    return { strikes, next, embed: Number.isFinite(embed) ? embed : 0 };
   } catch {
     return null;
   }
@@ -126,6 +150,10 @@ export class BotCheckBreaker {
   private next = 0;
   /** When the pause began; a success from a request sent before it says nothing. */
   private since = 0;
+  /** When YouTube's own player met the bot check during this pause; 0 = not. */
+  private embedRefusedAt = 0;
+  /** The last "Try our player now". */
+  private manualAt = 0;
   private store: PauseStore | null = null;
   private listeners = new Set<() => void>();
   private readonly now: () => number;
@@ -146,6 +174,7 @@ export class BotCheckBreaker {
     if (stored && stored.strikes >= this.strikes) {
       this.strikes = stored.strikes;
       this.next = stored.next;
+      this.embedRefusedAt = stored.embed;
       this.since = 0;
     }
   }
@@ -162,8 +191,36 @@ export class BotCheckBreaker {
     if (this.strikes === 0) this.since = now;
     this.strikes += 1;
     this.next = now + retryDelay(this.strikes);
-    this.persist(JSON.stringify({ strikes: this.strikes, next: this.next }));
+    this.save();
     this.emit();
+  }
+
+  /**
+   * The reader pressed "Try our player now": the next Play is let through
+   * without waiting out the schedule, which can be six hours and knows nothing
+   * of a phone that has since left the flagged Wi-Fi. False when the last try
+   * was under a minute ago.
+   */
+  requestRetry(): boolean {
+    if (this.strikes === 0 || this.now() >= this.next) return true;
+    const lastTry = Math.max(this.next - retryDelay(this.strikes), this.manualAt);
+    if (this.now() - lastTry < MANUAL_RETRY_GAP_MS) return false;
+    this.manualAt = this.now();
+    this.next = this.now();
+    this.save();
+    return true;
+  }
+
+  /** YouTube's own player was refused as well. Means nothing with no pause on. */
+  embedRefused(): void {
+    if (this.strikes === 0) return;
+    this.embedRefusedAt = this.now();
+    this.save();
+  }
+
+  /** YouTube's own player is known to be refused on this network right now. */
+  embedBlocked(): boolean {
+    return this.strikes > 0 && this.embedRefusedAt > 0 && this.now() - this.embedRefusedAt < EMBED_REFUSED_MS;
   }
 
   /**
@@ -181,6 +238,8 @@ export class BotCheckBreaker {
     this.strikes = 0;
     this.next = 0;
     this.since = 0;
+    this.embedRefusedAt = 0;
+    this.manualAt = 0;
     this.persist(null);
     this.emit();
   }
@@ -210,6 +269,11 @@ export class BotCheckBreaker {
     return this.strikes > 0 ? pauseMessage(this.next, this.now()) : null;
   }
 
+  /** The card's message while paused, or null. */
+  blockedMessage(): string | null {
+    return this.strikes > 0 ? blockedMessage(this.next, this.now()) : null;
+  }
+
   /** For automatic work: throws instead of letting a request go out. */
   guard(): void {
     const message = this.message();
@@ -229,6 +293,11 @@ export class BotCheckBreaker {
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  private save(): void {
+    const stored: Stored = { strikes: this.strikes, next: this.next, embed: this.embedRefusedAt };
+    this.persist(JSON.stringify(stored));
   }
 
   private persist(value: string | null): void {

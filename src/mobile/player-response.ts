@@ -146,7 +146,9 @@ export type ResolveClient = (typeof MUXED_CLIENTS)[number] | "ios";
  * the others need), then VISIONOS and ANDROID_VR (2026-12-14: ANDROID no longer
  * offers itag 18 on Isaiah's iPhone), then IOS for its HLS manifest. A refusal that is
  * about the video or the network, an age gate or a bot check, ends the walk at
- * once: asking another client then is more of what flags a network. Any other
+ * once: asking another client then is more of what flags a network. A bot check
+ * from an extra client moves on to the next one, but IOS is not asked after one:
+ * it rarely has a manifest, and it would be a fourth app in one Play. Any other
  * refusal or a missing format moves on to the next client. `ask` is the player
  * request, kept out so this runs under plain `node --test`.
  */
@@ -162,6 +164,7 @@ export async function resolveFromClients(
   nativeHls = true,
 ): Promise<ResolvedStream> {
   let refusal: MobileResolveError | null = null;
+  let botCheck: MobileResolveError | null = null;
   for (const client of MUXED_CLIENTS) {
     const response = await ask(client);
     const problem = playabilityFailure(response);
@@ -176,7 +179,10 @@ export async function resolveFromClients(
       if (problem.kind === "age-restricted") throw problem;
       // An extra client's bot check is about that client (2026-12-14): ANDROID
       // still answers the same phone. ANDROID's ends the walk.
-      if (isBotCheckText(problem.message) && client === "android") throw problem;
+      if (isBotCheckText(problem.message)) {
+        if (client === "android") throw problem;
+        botCheck ??= problem;
+      }
       refusal ??= problem;
       continue;
     }
@@ -194,6 +200,8 @@ export async function resolveFromClients(
       return toStream(hls, true);
     }
   }
+
+  if (botCheck) throw botCheck;
 
   // No itag 18 anywhere: iOS HLS is free 1080p when it exists, and iOS plays it natively.
   const ios = await ask("ios");

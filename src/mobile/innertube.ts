@@ -22,8 +22,10 @@
  */
 
 import { Platform, requestUrl } from "obsidian";
-import { CLIENTS, fetchPlayer } from "../innertube.ts";
+import { botCheck, isBotCheck } from "../bot-check.ts";
+import { CLIENTS, fetchPlayer, okSentAt } from "../innertube.ts";
 import { governor } from "../request-governor.ts";
+import { streamLog } from "../stream-log.ts";
 import type { ResolvedStream, VirtualPlaylist } from "../stream.ts";
 import { hlsPlayback, MobileResolveError, resolveFromClients } from "./player-response.ts";
 import type { PlayerResponse, ResolveClient } from "./player-response.ts";
@@ -64,10 +66,25 @@ export async function resolveMobileStream(videoId: string): Promise<ResolvedStre
   // The client that gave the answer is the last one asked: its manifest's
   // requests carry its User-Agent, as stitched HD's do.
   let last: ResolveClient = "android";
-  const stream = await resolveFromClients((client) => {
-    last = client;
-    return callPlayer(videoId, client);
-  }, playback !== "none");
+  let stream: ResolvedStream;
+  try {
+    stream = await resolveFromClients((client) => {
+      last = client;
+      return callPlayer(videoId, client);
+    }, playback !== "none");
+  } catch (err) {
+    // No client had a stream and at least one met the bot check: that is this
+    // network's answer, whichever client gave it. Without the pause every Play
+    // asked three or four clients again (2026-12-28).
+    if (isBotCheck(err)) {
+      botCheck.trip();
+      streamLog(`no stream and a bot check: paused, ${botCheck.strikeCount()} in a row`);
+    }
+    throw err;
+  }
+  // A stream YouTube has just handed over ends a pause (GitHub #66).
+  const sentAt = okSentAt(videoId, last);
+  if (sentAt !== null) botCheck.succeeded(sentAt);
   if (!stream.isHls || playback !== "proxied") return stream;
   return { ...stream, virtual: proxiedPlaylist(CLIENTS[last].ua) };
 }

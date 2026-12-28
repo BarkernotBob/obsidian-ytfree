@@ -71,6 +71,18 @@ test("VISIONOS's bot check moves on to ANDROID_VR (Isaiah's iPhone, 2026-12-14)"
   assert.deepEqual(a.asked, ["android", "visionos", "android_vr"]);
 });
 
+test("VISIONOS's bot check and nothing from ANDROID_VR: the bot check is the error, and IOS is not asked", async () => {
+  const a = asker({ android: NO_MUXED, visionos: BOT, android_vr: NO_MUXED, ios: HLS });
+  await assert.rejects(resolveFromClients(a.ask), /not a bot/);
+  assert.deepEqual(a.asked, ["android", "visionos", "android_vr"]);
+});
+
+test("a bot check is the error even when another refusal came first", async () => {
+  const refused: PlayerResponse = { playabilityStatus: { status: "UNPLAYABLE", reason: "Not on this device" } };
+  const a = asker({ android: refused, visionos: BOT, android_vr: refused });
+  await assert.rejects(resolveFromClients(a.ask), /not a bot/);
+});
+
 test("ANDROID's bot check ends the walk at once", async () => {
   const a = asker({ android: BOT, visionos: OK, ios: HLS });
   await assert.rejects(resolveFromClients(a.ask), /not a bot/);

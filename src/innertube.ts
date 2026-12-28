@@ -143,23 +143,35 @@ export async function callInnertube(
   // once, it pauses every automatic request (GitHub #31).
   const status = (parsed as { playabilityStatus?: { status?: unknown; reason?: unknown } })?.playabilityStatus;
   // VISIONOS answered Isaiah's iPhone with a bot check while ANDROID still
-  // answered (2026-12-14): a refusal from one of the extra phone clients is
-  // about that client, so it moves the walk on instead of pausing everything.
-  // ANDROID (and WEB, for the heatmap) still speak for the network.
+  // answered (2026-12-14), so one extra phone client's refusal only moves the
+  // walk on. When the walk then ends with nothing to play, `resolveMobileStream`
+  // starts the pause. ANDROID (and WEB, for the heatmap) speak for the network.
   if (status && isBotCheckPlayability(status.status, status.reason) && client !== "android" && client !== "web") {
-    streamLog(`bot check from ${client} (visitor id ${visitor ? "sent" : "none yet"}): trying the next client, no pause`);
+    streamLog(`bot check from ${client} (visitor id ${visitor ? "sent" : "none yet"}): trying the next client`);
   } else if (status && isBotCheckPlayability(status.status, status.reason)) {
     streamLog(`bot check from ${client}: pausing requests`);
     botCheck.trip();
   }
-  // A playable answer during a bot-check pause ends it (GitHub #66).
-  else if (status?.status === "OK") botCheck.succeeded(sentAt);
+  // Not the end of a pause by itself: ANDROID answers "OK" with nothing to play
+  // while the clients that do have a stream are refused. `resolveMobileStream`
+  // ends the pause once there is a stream, and asks `okSentAt` when.
+  else if (status?.status === "OK" && url === PLAYER_URL && typeof body.videoId === "string") {
+    lastOk = { key: `${client}:${body.videoId}`, sentAt };
+  }
   // An age gate, wherever the player call came from, is remembered so the
   // video drops out of every list (GitHub #111).
   if (url === PLAYER_URL && typeof body.videoId === "string" && isAgeGatedAnswer(parsed)) {
     reportAgeRestricted(body.videoId);
   }
   return parsed;
+}
+
+/** The last playable answer YouTube sent, as opposed to one read from the kept ones. */
+let lastOk: { key: string; sentAt: number } | null = null;
+
+/** When `client`'s answer for a video was asked for, or null if it came from the kept ones. */
+export function okSentAt(videoId: string, client: keyof typeof CLIENTS): number | null {
+  return lastOk?.key === `${client}:${videoId}` ? lastOk.sentAt : null;
 }
 
 /** Answers from the player, one per video and client (GitHub #33). */

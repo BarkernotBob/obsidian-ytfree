@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { logLine, parsePlayerMessage, playerErrorText, playerPageUrl, qualityLabel } from "../src/youtube-player.ts";
+import { isRefusalCode, logLine, parsePlayerMessage, playerErrorText, playerPageUrl, qualityLabel } from "../src/youtube-player.ts";
 
 test("playerPageUrl carries the video, a whole-second start and a non-1 speed", () => {
   assert.equal(
@@ -29,7 +29,14 @@ test("quality and error text", () => {
   assert.equal(qualityLabel("medium"), "360p");
   assert.equal(qualityLabel(""), "…");
   assert.equal(qualityLabel("weird"), "weird");
-  assert.match(playerErrorText(150), /doesn't allow/);
+  // One code, two causes: during a bot-check pause it is the bot check, and
+  // otherwise neither is stated as fact (Isaiah's Mac, 2026-12-28).
+  for (const code of [101, 150]) {
+    assert.ok(isRefusalCode(code));
+    assert.match(playerErrorText(code, true), /isn't a bot/);
+    assert.match(playerErrorText(code), /may not allow.*sign-in/);
+  }
+  assert.ok(!isRefusalCode(100));
   assert.match(playerErrorText(153), /153/);
   assert.match(playerErrorText("x"), /\(x\)/);
 });
