@@ -55,6 +55,8 @@ Inferred:
   player, which shares none of our code. Elsewhere, [one developer][sg] found 13 of 15 clients
   refused on a flagged address while the embedded client still answered; here it doesn't. In
   [ytm-rs #457][ytm] and [Obsidian's forum][forum], leaving the network (a VPN) fixed the same screen.
+- **It may pass by itself.** The Nov 4 flag did, and so did another project's
+  [refusal in November](https://github.com/LucasSantana-Dev/Lucky/issues/3002), within about a week.
 - **What set it off is unknown.** YouTube publishes no rules. Our volume is a candidate (next section);
   so is anything else on the connection, or the address itself.
 
@@ -154,6 +156,8 @@ Read 2026-12-27 to 28. GitHub pages were read from copies a few days old.
 
 - [sg-desktop PR 77][sg], Dec 19 and 20: which clients a flagged address still gets
 - [ytm-rs #457][ytm], Nov 27, and [Obsidian forum][forum], Mar 18: same screen, fixed by leaving a VPN
+- [Lucky #3002](https://github.com/LucasSantana-Dev/Lucky/issues/3002), Nov 12 to 20: VISIONOS bot-checked, then working
+  again within about a week with no change on their side
 - [yt-dlp #18294](https://github.com/yt-dlp/yt-dlp/issues/18294), Dec 19: same refusal, no maintainer fix
 - [Xfinity forum](https://forums.xfinity.com/conversations/your-home-network/cannot-access-youtube-without-signing-in/69b4d3773d08e65b91eaacab), Mar 2026: a whole home connection flagged, fine when signed in, no cure found
 - Not read: [rill PR 70](https://github.com/LordLux/rill/pull/70), whose title says YouTube "refuses VISIONOS to
