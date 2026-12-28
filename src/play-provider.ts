@@ -25,7 +25,9 @@ import type { YtDlpInfo } from "./ytdlp-info.ts";
  *
  * HD lookups and recovery retries are automatic: none while paused. The first
  * resolve is the reader pressing Play, and goes when a retry is due (1, 5, 10,
- * 30 min, 1 h, 2 h, then every 6 h). `forget` drops whatever else the
+ * 30 min, 1 h, 2 h, then every 6 h), as does a refresh the reader asked for.
+ * A link still good from an earlier Play needs no request to YouTube's player
+ * endpoint, so a pause does not hold it back. `forget` drops whatever else the
  * platform keeps for the video, so a refresh really asks again.
  */
 export function cachedProvider(
@@ -35,8 +37,12 @@ export function cachedProvider(
   forget: () => void,
   failures?: TierFailures,
 ): StreamProvider {
-  return async (mode, forceRefresh, deadLink = false) => {
-    if (mode === "quality" || forceRefresh) botCheck.guard();
+  return async (mode, forceRefresh, deadLink = false, byReader = false) => {
+    if (!forceRefresh) {
+      const kept = cache.get(videoId, mode);
+      if (kept) return kept;
+    }
+    if (mode === "quality" || (forceRefresh && !byReader)) botCheck.guard();
     else botCheck.guardPlay();
     if (forceRefresh) {
       // A 360p link still inside its lifetime that is being replaced did not
@@ -48,8 +54,6 @@ export function cachedProvider(
       cache.invalidate(videoId);
       forget();
     }
-    const cached = cache.get(videoId, mode);
-    if (cached) return cached;
     const stream = await resolve(mode);
     cache.set(videoId, stream);
     return stream;

@@ -563,3 +563,11 @@ with who made it. Ticket detail stays in `issues/` and GitHub issues.
 - Fullscreen then lock must keep playing (regression of #123).
 - The short stutter on leaving the app happens with no pause event (inside iOS's video pipeline);
   an audio-only test decides whether the "audio twin" is worth building.
+### 2026-12-27 (bot check on both devices, Isaiah's report; details Claude's call, open to change)
+
+- **A Play that ends in a bot check pauses requests, whichever client met it**, and only a stream
+  ends the pause. Before, a refusal from VISIONOS or ANDROID_VR never paused anything.
+- **YouTube's player is taken down when it is bot-checked too** and left alone for an hour. The
+  card in its place has *Try our player now* (once a minute) and *Open in YouTube*. Changes "after a
+  bot check, straight to the embed" (2026-11-09): still the first stop, no longer the last.
+- Strategy: docs/STRATEGY-PLAYBACK.md (a proposal; steps 1 to 4 wait on Isaiah).

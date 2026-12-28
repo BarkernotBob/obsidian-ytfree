@@ -4,13 +4,16 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
+  blockedMessage,
   BotCheckBreaker,
+  EMBED_REFUSED_MS,
   RETRY_SCHEDULE_MS,
   BotCheckPausedError,
   clockTime,
   isBotCheck,
   isBotCheckPlayability,
   pauseMessage,
+  retryDelay,
 } from "../src/bot-check.ts";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -171,6 +174,61 @@ test("listeners hear trips, and one that throws does not stop the rest", () => {
   off();
   breaker.clear();
   assert.equal(heard, 1);
+});
+
+test("Try our player now goes ahead of the schedule, at most once a minute", () => {
+  const c = clock();
+  const breaker = new BotCheckBreaker(c.now);
+  assert.equal(breaker.requestRetry(), true, "no pause: nothing to wait for");
+  for (let i = 0; i < 4; i++) {
+    breaker.trip();
+    if (i < 3) c.advance(retryDelay(i + 1));
+  }
+  // Fourth bot check in a row: the schedule says 30 minutes.
+  assert.equal(breaker.pausedUntil()! - c.now(), 30 * MIN);
+  c.advance(30_000);
+  assert.equal(breaker.requestRetry(), false, "the last try was 30 s ago");
+  assert.throws(() => breaker.guardPlay());
+  c.advance(30_000);
+  assert.equal(breaker.requestRetry(), true);
+  breaker.guardPlay(); // let through
+  assert.throws(() => breaker.guard(), BotCheckPausedError, "background work still waits for a success");
+  breaker.trip(); // refused again: the schedule goes on from where it was
+  assert.equal(breaker.strikeCount(), 5);
+  assert.equal(breaker.pausedUntil()! - c.now(), 60 * MIN);
+  assert.equal(breaker.requestRetry(), false);
+});
+
+test("YouTube's player, once refused, is left alone for an hour or until the pause ends", () => {
+  const c = clock();
+  const store = memoryStore();
+  const breaker = new BotCheckBreaker(c.now);
+  breaker.attach(store);
+  breaker.embedRefused();
+  assert.equal(breaker.embedBlocked(), false, "no pause: the code can mean the owner blocks embedding");
+  breaker.trip();
+  assert.equal(breaker.embedBlocked(), false, "not tried yet");
+  breaker.embedRefused();
+  assert.equal(breaker.embedBlocked(), true);
+
+  const reloaded = new BotCheckBreaker(c.now);
+  reloaded.attach(store);
+  assert.equal(reloaded.embedBlocked(), true, "survives a reload");
+
+  c.advance(EMBED_REFUSED_MS);
+  assert.equal(breaker.embedBlocked(), false, "worth another look after an hour");
+  breaker.embedRefused();
+  breaker.succeeded(c.now());
+  assert.equal(breaker.embedBlocked(), false, "a stream that plays clears it");
+  breaker.trip();
+  assert.equal(breaker.embedBlocked(), false, "and the next pause starts clean");
+});
+
+test("the card says both players are refused, and when ours tries again", () => {
+  const next = new Date(2026, 11, 28, 9, 5).getTime();
+  assert.match(blockedMessage(next, next - 1), /its own player here too\. .*after 09:05\.$/);
+  assert.match(blockedMessage(next, next), /with the next video you play\.$/);
+  assert.equal(new BotCheckBreaker(clock().now).blockedMessage(), null);
 });
 
 test("the message names the next retry on the device's clock, or the next Play once due", () => {

@@ -31,7 +31,8 @@ npm run smoke
 ```
 
 A live canary against YouTube: one yt-dlp resolve and one byte read, about 5 requests.
-**Run this when playback breaks**: it tells you whether YouTube changed extraction. It runs at most once per 24 hours per machine
+It checks yt-dlp only, which the plugin has not used since 0.2.2, so it says nothing about our
+own stream (docs/STRATEGY-PLAYBACK.md, step 1). It runs at most once per 24 hours per machine
 (`npm run smoke -- --force` overrides), because bursts of live requests got a home network
 bot-flagged once. The old full live suite is parked as `npm run smoke:full`.
 

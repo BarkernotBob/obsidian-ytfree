@@ -4067,13 +4067,13 @@ export default class YtFreePlugin extends Plugin {
           },
           // YouTube's own player: the last playback tier everywhere (#43),
           // and on the phone the YouTube button on the bar.
-          youtubePlayer: async (host, at, rate, onStatus, play) => {
+          youtubePlayer: async (host, at, rate, onStatus, play, onError) => {
             // Never YouTube's own player for an age-restricted video: it
             // would show the age gate (GitHub #111). The player treats the
             // throw as "could not open it".
             if (this.subscriptions.isAgeRestricted(videoId)) throw new AgeRestrictedError(videoId);
             const { mountYouTubePlayer } = await import("./mobile/youtube-embed.ts");
-            return mountYouTubePlayer(host, videoId, at, rate, onStatus, (line) => this.youtubeLog(line), play);
+            return mountYouTubePlayer(host, videoId, at, rate, onStatus, (line) => this.youtubeLog(line), play, onError);
           },
           youtubeToggle: true,
           forgetStreamFailures: () => this.tierFailures.clear(videoId),
@@ -4894,6 +4894,18 @@ export default class YtFreePlugin extends Plugin {
       return started;
     };
 
+    // YouTube's player was up and got the bot check as well: the card takes its
+    // place, and Play starts from the top.
+    player.onBlocked = (at) => {
+      started = null;
+      resolved = null;
+      if (at > 0) this.pendingSeek.set(videoId, Math.floor(at));
+      this.renderMobileFallback(media, entry, new BotCheckPausedError(botCheck.message() ?? ""), () => {
+        player.primeForGesture();
+        void activate();
+      });
+    };
+
     entry.activate = activate;
     poster.addEventListener("click", () => {
       // Same reason as the timestamp handler: claim the gesture before the
@@ -4951,7 +4963,8 @@ export default class YtFreePlugin extends Plugin {
 
     const seconds = this.pendingSeek.get(entry.videoId) ?? 0;
     const kind = (err as { kind?: string })?.kind;
-    const paused = isBotCheck(err) || err instanceof BotCheckPausedError ? botCheck.message() : null;
+    const botChecked = isBotCheck(err) || err instanceof BotCheckPausedError;
+    const paused = !botChecked ? null : botCheck.embedBlocked() ? botCheck.blockedMessage() : botCheck.message();
     const detail = paused
       ? paused
       : err instanceof AllTiersFailedError || err instanceof YtDlpMissingError
@@ -4977,6 +4990,24 @@ export default class YtFreePlugin extends Plugin {
       : `https://youtu.be/${entry.videoId}`;
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener");
+
+    // The pause can last hours, and the reader may have changed networks since:
+    // their press goes through whatever the schedule says, once a minute.
+    if (paused) {
+      const again = actions.createEl("button", {
+        cls: "ytfree-fallback-retry",
+        text: "Try our player now",
+        attr: { type: "button" },
+      });
+      again.addEventListener("click", () => {
+        if (!botCheck.requestRetry()) {
+          new Notice("YouTube for You: tried less than a minute ago. Wait a minute, then try again.");
+          return;
+        }
+        box.remove();
+        retry();
+      });
+    }
 
     // Only worth offering when trying again could plausibly work. A removed or
     // age-restricted video will fail identically every time, and a button that

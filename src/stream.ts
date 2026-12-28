@@ -93,6 +93,11 @@ export type StreamProvider = (
    * gave it is skipped for this video if the link had not expired (#43).
    */
   deadLink?: boolean,
+  /**
+   * The reader asked for this refresh ("Try our stream again"), so a bot-check
+   * pause treats it as a Play, not as an automatic retry.
+   */
+  byReader?: boolean,
 ) => Promise<ResolvedStream>;
 
 export class YtDlpMissingError extends Error {

@@ -1,7 +1,7 @@
 import Hls from "hls.js";
 import { streamLog } from "./stream-log.ts";
 import { Platform, setIcon } from "obsidian";
-import { isBotCheck } from "./bot-check.ts";
+import { botCheck, isBotCheck } from "./bot-check.ts";
 import { isAgeRestricted } from "./age-restricted.ts";
 import { formatTimestamp } from "./format.ts";
 import { playedSpanMs } from "./history.ts";
@@ -16,6 +16,7 @@ import type { PlaybackWindow, SilenceSource } from "./silence.ts";
 // on mobile.
 import { isProxiedHls } from "./stream.ts";
 import type { ResolvedStream, StreamProvider } from "./stream.ts";
+import { isRefusalCode } from "./youtube-player.ts";
 import { fullscreenPress } from "./fullscreen.ts";
 import { recordPlaybackError, recordPlayer } from "./feedback.ts";
 import { dropOnJump, VIRTUAL_FRAG_POLICY, virtualLoader } from "./virtual-loader.ts";
@@ -229,6 +230,7 @@ export interface QuickPanelOptions {
     rate: number,
     onStatus: (status: { time: number; duration: number; playing: boolean }) => void,
     play: boolean,
+    onError: (code: string | number) => void,
   ) => Promise<YouTubeEmbedHandle>;
   /**
    * The YouTube button is for the reader: the phone, and a desktop without
@@ -466,6 +468,11 @@ export class YtFreePlayer {
   private ytLast: { at: number; playing: boolean } | null = null;
   private ytDuration = 0;
   private ytOpening = false;
+  /**
+   * Shows "YouTube is blocking this network" over the picture, from the host
+   * that owns the poster. Absent, the status line says it.
+   */
+  onBlocked: ((at: number) => void) | null = null;
   /** Survives source swaps; the <video> element resets these on every load. */
   private playbackRate = 1;
   /** True only while playback is paused *by us* because the user is typing. */
@@ -3629,7 +3636,9 @@ export class YtFreePlayer {
     this.video.pause();
     this.togglePanel(false);
     try {
-      const embed = await open(this.stage, at, this.playbackRate, (st) => this.onYouTubeStatus(st), play);
+      const embed = await open(this.stage, at, this.playbackRate, (st) => this.onYouTubeStatus(st), play, (code) =>
+        this.onYouTubeError(code),
+      );
       if (this.destroyed) {
         embed.close();
         return false;
@@ -3731,12 +3740,17 @@ export class YtFreePlayer {
   /**
    * The last playback tier (#43): YouTube's player in place of ours, at the
    * second the reader is at. False when this player has no YouTube player to
-   * offer, and the caller shows its error as before.
+   * offer, or YouTube has just refused that one here too; the caller shows its
+   * error as before.
    */
   async handToYouTube(why = "stream tiers failed"): Promise<boolean> {
     streamLog(`handing to YouTube's player: ${why}`);
     const open = this.options.quick?.youtubePlayer;
     if (!open || this.destroyed) return false;
+    if (botCheck.embedBlocked()) {
+      streamLog("YouTube's player is bot-checked here too: not opened");
+      return false;
+    }
     const at = this.video.currentTime > 0 ? this.video.currentTime : this.resumeSeconds();
     const ok = await this.openYouTubePlayer(open, true, at);
     if (ok) {
@@ -3744,6 +3758,29 @@ export class YtFreePlayer {
       this.onStatus(null);
     }
     return ok;
+  }
+
+  /**
+   * YouTube's player, standing in for ours during a bot-check pause, refused
+   * the video as well: take it down and say so, instead of leaving YouTube's
+   * sign-in screen over the picture. Outside a pause the same code can mean the
+   * owner blocks embedding, and a player the reader picked stays up.
+   */
+  private onYouTubeError(code: string | number): void {
+    if (this.destroyed || !this.ytEmbed || !this.ytFallback) return;
+    if (!isRefusalCode(code) || !botCheck.isPaused()) return;
+    botCheck.embedRefused();
+    streamLog(`YouTube's player refused too (${code}) during a bot-check pause`);
+    this.showBlocked(this.closeYouTubePlayer());
+  }
+
+  /** The bot-check card, when there is nothing here that can play the video. */
+  private showBlocked(at: number): void {
+    recordPlaybackError("Bot check: our stream and YouTube's player both refused");
+    if (this.onBlocked) {
+      this.onStatus(null);
+      this.onBlocked(at);
+    } else this.onStatus(botCheck.blockedMessage());
   }
 
   /** Progress and watch time while YouTube's player has the video. */
@@ -3776,8 +3813,10 @@ export class YtFreePlayer {
     this.options.quick?.forgetStreamFailures?.();
     this.recoveries = 0;
     this.onStatus("Trying our stream again…");
+    // The reader's own press: a bot-check pause lets it through like a Play.
+    botCheck.requestRetry();
     try {
-      const stream = await this.provider("fast", true);
+      const stream = await this.provider("fast", true, false, true);
       if (this.destroyed) return;
       this.upgraded = false;
       this.attach(stream, at, playing);
@@ -3785,6 +3824,7 @@ export class YtFreePlayer {
       this.onStatus(null);
     } catch (err) {
       if (needsYouTubePlayer(err) && (await this.handToYouTube(`retry: ${(err as Error).name}`))) return;
+      if (needsYouTubePlayer(err) && botCheck.embedBlocked()) return this.showBlocked(at);
       recordPlaybackError(`Could not play this video: ${(err as Error).message}`);
       this.onStatus(`Could not play this video: ${(err as Error).message}`);
     }
@@ -4178,6 +4218,7 @@ export class YtFreePlayer {
       streamLog(`refresh after "${reason}" failed: ${(err as Error).name}: ${(err as Error).message}`);
       // Every stream tier failed, or a bot-check pause: YouTube's player (#43).
       if (needsYouTubePlayer(err) && (await this.handToYouTube((err as Error).name))) return;
+      if (needsYouTubePlayer(err) && botCheck.embedBlocked()) return this.showBlocked(resumeAt);
       recordPlaybackError(`Could not refresh stream: ${(err as Error).message}`);
       this.onStatus(`Could not refresh stream: ${(err as Error).message}`);
     } finally {

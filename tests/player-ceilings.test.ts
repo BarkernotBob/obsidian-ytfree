@@ -545,3 +545,77 @@ test("desktop's own HLS is held at its 360p rung while HD is off (#166)", async 
   assert.equal(sdRung([720, 1080]), 0, "no rung at 360p or below: the lowest one");
   assert.equal(sdRung([]), 0);
 });
+
+test("YouTube's player refused during a bot-check pause: the card, and no reload on the next Play", async () => {
+  const { isBotCheck } = await import("../src/bot-check.ts");
+  let opened = 0;
+  let closed = 0;
+  let asks = 0;
+  let fail: ((code: number) => void) | null = null;
+  const provider: StreamProvider = () => {
+    asks++;
+    botCheck.trip();
+    return Promise.reject(new Error("Sign in to confirm you’re not a bot"));
+  };
+  const host = win.document.createElement("div");
+  win.document.body.appendChild(host);
+  const player = track(new YtFreePlayer(host as unknown as HTMLElement, provider, () => {}, undefined, {
+    quick: {
+      youtubePlayer: (_host, at, _rate, _onStatus, _play, onError) => {
+        opened++;
+        fail = onError;
+        return Promise.resolve({
+          close: () => (closed++, at),
+          time: () => at,
+          seek: () => {},
+          play: () => {},
+          pause: () => {},
+          setParked: () => {},
+        });
+      },
+    },
+  }));
+  const blocked: number[] = [];
+  player.onBlocked = (at) => blocked.push(at);
+
+  await assert.rejects(player.load(false), isBotCheck);
+  assert.equal(await player.handToYouTube("test"), true);
+  assert.equal(opened, 1);
+
+  fail!(5); // some other failure: YouTube's own message stays up
+  assert.deepEqual([closed, blocked.length], [0, 0]);
+  fail!(150); // the bot check
+  assert.deepEqual([closed, blocked.length], [1, 1]);
+  assert.ok(!host.classList.contains("is-youtube"));
+
+  assert.equal(await player.handToYouTube("test"), false, "refused a moment ago: not loaded again");
+  assert.equal(opened, 1);
+  assert.equal(asks, 1);
+});
+
+test("the same code with no pause on is not a bot check: YouTube's player stays up", async () => {
+  let closed = 0;
+  let fail: ((code: number) => void) | null = null;
+  const host = win.document.createElement("div");
+  win.document.body.appendChild(host);
+  const player = track(new YtFreePlayer(host as unknown as HTMLElement, () => Promise.reject(new Error("no")), () => {}, undefined, {
+    quick: {
+      youtubePlayer: (_host, at, _rate, _onStatus, _play, onError) => {
+        fail = onError;
+        return Promise.resolve({
+          close: () => (closed++, at),
+          time: () => at,
+          seek: () => {},
+          play: () => {},
+          pause: () => {},
+          setParked: () => {},
+        });
+      },
+    },
+  }));
+  let blocked = 0;
+  player.onBlocked = () => blocked++;
+  await player.handToYouTube("test");
+  fail!(150);
+  assert.deepEqual([closed, blocked], [0, 0]);
+});

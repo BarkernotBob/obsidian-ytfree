@@ -98,8 +98,17 @@ export function qualityLabel(quality: string): string {
   return HEIGHTS[quality] ?? (quality || "…");
 }
 
-/** YouTube's error codes, in words. */
-export function playerErrorText(code: string | number): string {
+/**
+ * The codes YouTube's player gives both for "the owner doesn't allow this in
+ * other apps" and for its own bot check (seen on Isaiah's Mac, 2026-12-28). The
+ * page around it cannot read which one the player is showing.
+ */
+export function isRefusalCode(code: string | number): boolean {
+  return code === 101 || code === 150;
+}
+
+/** YouTube's error codes, in words. `botChecked`: a bot-check pause is on. */
+export function playerErrorText(code: string | number, botChecked = false): string {
   switch (code) {
     case 2:
       return "YouTube didn't accept this video ID.";
@@ -109,7 +118,9 @@ export function playerErrorText(code: string | number): string {
       return "The video is private or was removed.";
     case 101:
     case 150:
-      return "The owner doesn't allow this video in other apps.";
+      return botChecked
+        ? "YouTube is asking this network to prove it isn't a bot."
+        : "YouTube won't play this here: the owner may not allow it in other apps, or YouTube wants a sign-in.";
     case 153:
       return "YouTube refused the page hosting its player (error 153).";
     default:

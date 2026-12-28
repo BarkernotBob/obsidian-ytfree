@@ -8,6 +8,7 @@
  */
 
 import { Platform } from "obsidian";
+import { botCheck } from "../bot-check.ts";
 import { logLine, parsePlayerMessage, PLAYER_ORIGIN, playerErrorText, playerPageUrl, qualityLabel } from "../youtube-player.ts";
 
 /** How long the quality chip stays after it changes. */
@@ -59,6 +60,8 @@ export function mountYouTubePlayer(
   onLog?: (line: string) => void,
   /** False: cued at `startAt` and left paused (the YouTube button from a paused player). */
   play = true,
+  /** YouTube's player stopped with this error code. */
+  onError?: (code: string | number) => void,
 ): YouTubeEmbed {
   const log = (from: "page" | "plugin", event: string, data?: Record<string, unknown>) =>
     onLog?.(logLine(new Date(), from, event, data));
@@ -118,7 +121,8 @@ export function mountYouTubePlayer(
       log("page", msg.event, msg.data);
     } else if (msg.type === "error") {
       log("page", "error", { code: msg.code });
-      flash(playerErrorText(msg.code), true);
+      flash(playerErrorText(msg.code, botCheck.isPaused()), true);
+      onError?.(msg.code);
     } else if (msg.type === "status") {
       if (msg.time > 0) lastTime = msg.time;
       // YouTube's state 1 is playing; 3 (buffering) is not watch time.
